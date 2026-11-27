@@ -13,60 +13,60 @@ const PLATFORMS_CONFIG = {
 // Seeding standard suggested times for three times per day
 const POSTING_SUGGESTIONS = {
   Mon: [
-    { platform: 'twitter', times: ['09:00 AM', '01:00 PM', '06:00 PM'], engagement: 88 },
-    { platform: 'facebook', times: ['10:00 AM', '02:00 PM', '07:00 PM'], engagement: 82 },
-    { platform: 'instagram', times: ['09:00 AM', '12:30 PM', '06:30 PM'], engagement: 91 },
-    { platform: 'bluesky', times: ['08:00 AM', '01:30 PM', '07:00 PM'], engagement: 84 },
-    { platform: 'tiktok', times: ['11:00 AM', '03:00 PM', '08:00 PM'], engagement: 95 },
-    { platform: 'youtube', times: ['12:00 PM', '04:00 PM', '09:00 PM'], engagement: 79 }
+    { platform: 'twitter', times: ['08:00 AM', '12:00 PM', '05:30 PM'], engagement: 89 },
+    { platform: 'facebook', times: ['09:00 AM', '01:00 PM', '06:30 PM'], engagement: 84 },
+    { platform: 'instagram', times: ['08:30 AM', '12:30 PM', '07:00 PM'], engagement: 90 },
+    { platform: 'bluesky', times: ['08:00 AM', '12:30 PM', '07:00 PM'], engagement: 87 },
+    { platform: 'tiktok', times: ['07:00 AM', '02:00 PM', '08:00 PM'], engagement: 92 },
+    { platform: 'youtube', times: ['11:30 AM', '03:30 PM', '06:30 PM'], engagement: 82 }
   ],
   Tue: [
-    { platform: 'twitter', times: ['08:30 AM', '12:00 PM', '05:30 PM'], engagement: 94 },
-    { platform: 'facebook', times: ['09:00 AM', '01:00 PM', '06:00 PM'], engagement: 89 },
-    { platform: 'instagram', times: ['08:00 AM', '11:30 AM', '05:00 PM'], engagement: 96 },
-    { platform: 'bluesky', times: ['09:00 AM', '12:00 PM', '06:00 PM'], engagement: 91 },
-    { platform: 'tiktok', times: ['10:00 AM', '02:00 PM', '07:30 PM'], engagement: 97 },
-    { platform: 'youtube', times: ['11:30 AM', '03:30 PM', '08:30 PM'], engagement: 88 }
+    { platform: 'twitter', times: ['08:00 AM', '12:30 PM', '05:30 PM'], engagement: 94 },
+    { platform: 'facebook', times: ['09:00 AM', '01:30 PM', '07:00 PM'], engagement: 91 },
+    { platform: 'instagram', times: ['09:00 AM', '01:00 PM', '07:00 PM'], engagement: 95 },
+    { platform: 'bluesky', times: ['08:30 AM', '12:30 PM', '06:30 PM'], engagement: 92 },
+    { platform: 'tiktok', times: ['08:00 AM', '03:00 PM', '08:30 PM'], engagement: 97 },
+    { platform: 'youtube', times: ['11:00 AM', '03:30 PM', '06:30 PM'], engagement: 91 }
   ],
   Wed: [
-    { platform: 'twitter', times: ['09:00 AM', '01:00 PM', '06:30 PM'], engagement: 95 },
-    { platform: 'facebook', times: ['10:00 AM', '02:00 PM', '07:00 PM'], engagement: 92 },
-    { platform: 'instagram', times: ['09:00 AM', '12:00 PM', '06:00 PM'], engagement: 98 },
-    { platform: 'bluesky', times: ['08:30 AM', '01:00 PM', '06:30 PM'], engagement: 94 },
-    { platform: 'tiktok', times: ['09:00 AM', '03:00 PM', '08:00 PM'], engagement: 99 },
-    { platform: 'youtube', times: ['10:00 AM', '04:00 PM', '09:00 PM'], engagement: 92 }
+    { platform: 'twitter', times: ['08:30 AM', '12:00 PM', '06:00 PM'], engagement: 96 },
+    { platform: 'facebook', times: ['09:00 AM', '01:00 PM', '06:30 PM'], engagement: 94 },
+    { platform: 'instagram', times: ['09:00 AM', '12:30 PM', '06:30 PM'], engagement: 97 },
+    { platform: 'bluesky', times: ['08:30 AM', '01:00 PM', '07:00 PM'], engagement: 95 },
+    { platform: 'tiktok', times: ['09:00 AM', '02:30 PM', '08:00 PM'], engagement: 95 },
+    { platform: 'youtube', times: ['10:30 AM', '03:00 PM', '06:30 PM'], engagement: 93 }
   ],
   Thu: [
-    { platform: 'twitter', times: ['08:00 AM', '12:30 PM', '05:00 PM'], engagement: 92 },
-    { platform: 'facebook', times: ['09:00 AM', '01:30 PM', '06:00 PM'], engagement: 88 },
-    { platform: 'instagram', times: ['08:30 AM', '11:00 AM', '05:30 PM'], engagement: 93 },
-    { platform: 'bluesky', times: ['09:00 AM', '12:30 PM', '06:00 PM'], engagement: 90 },
-    { platform: 'tiktok', times: ['10:00 AM', '02:30 PM', '07:00 PM'], engagement: 94 },
-    { platform: 'youtube', times: ['11:00 AM', '03:00 PM', '08:00 PM'], engagement: 86 }
+    { platform: 'twitter', times: ['08:30 AM', '12:30 PM', '05:30 PM'], engagement: 93 },
+    { platform: 'facebook', times: ['09:00 AM', '01:30 PM', '07:00 PM'], engagement: 90 },
+    { platform: 'instagram', times: ['09:00 AM', '01:00 PM', '07:30 PM'], engagement: 93 },
+    { platform: 'bluesky', times: ['08:30 AM', '12:30 PM', '06:30 PM'], engagement: 91 },
+    { platform: 'tiktok', times: ['09:00 AM', '03:00 PM', '08:30 PM'], engagement: 96 },
+    { platform: 'youtube', times: ['11:30 AM', '03:00 PM', '06:00 PM'], engagement: 92 }
   ],
   Fri: [
-    { platform: 'twitter', times: ['09:00 AM', '01:00 PM', '06:00 PM'], engagement: 90 },
-    { platform: 'facebook', times: ['09:00 AM', '12:00 PM', '05:00 PM'], engagement: 85 },
-    { platform: 'instagram', times: ['09:00 AM', '12:00 PM', '06:00 PM'], engagement: 92 },
-    { platform: 'bluesky', times: ['08:00 AM', '01:00 PM', '05:30 PM'], engagement: 88 },
-    { platform: 'tiktok', times: ['11:00 AM', '03:00 PM', '09:00 PM'], engagement: 96 },
-    { platform: 'youtube', times: ['12:00 PM', '04:00 PM', '08:30 PM'], engagement: 89 }
+    { platform: 'twitter', times: ['08:00 AM', '12:00 PM', '04:30 PM'], engagement: 88 },
+    { platform: 'facebook', times: ['08:30 AM', '12:30 PM', '05:00 PM'], engagement: 86 },
+    { platform: 'instagram', times: ['08:30 AM', '12:30 PM', '06:00 PM'], engagement: 92 },
+    { platform: 'bluesky', times: ['08:00 AM', '12:00 PM', '05:30 PM'], engagement: 89 },
+    { platform: 'tiktok', times: ['07:30 AM', '02:00 PM', '09:30 PM'], engagement: 98 },
+    { platform: 'youtube', times: ['11:00 AM', '02:30 PM', '05:30 PM'], engagement: 94 }
   ],
   Sat: [
-    { platform: 'twitter', times: ['10:00 AM', '02:00 PM', '07:00 PM'], engagement: 74 },
-    { platform: 'facebook', times: ['11:00 AM', '03:00 PM', '08:00 PM'], engagement: 76 },
-    { platform: 'instagram', times: ['10:00 AM', '01:00 PM', '08:00 PM'], engagement: 85 },
-    { platform: 'bluesky', times: ['10:30 AM', '02:30 PM', '07:30 PM'], engagement: 79 },
-    { platform: 'tiktok', times: ['11:00 AM', '04:00 PM', '09:30 PM'], engagement: 88 },
-    { platform: 'youtube', times: ['09:00 AM', '01:00 PM', '06:00 PM'], engagement: 82 }
+    { platform: 'twitter', times: ['09:30 AM', '01:00 PM', '06:00 PM'], engagement: 76 },
+    { platform: 'facebook', times: ['10:30 AM', '02:00 PM', '07:30 PM'], engagement: 78 },
+    { platform: 'instagram', times: ['10:00 AM', '02:00 PM', '07:30 PM'], engagement: 86 },
+    { platform: 'bluesky', times: ['10:00 AM', '02:00 PM', '07:30 PM'], engagement: 80 },
+    { platform: 'tiktok', times: ['10:00 AM', '03:30 PM', '09:00 PM'], engagement: 89 },
+    { platform: 'youtube', times: ['09:00 AM', '01:00 PM', '05:00 PM'], engagement: 85 }
   ],
   Sun: [
-    { platform: 'twitter', times: ['09:00 AM', '01:00 PM', '06:00 PM'], engagement: 72 },
-    { platform: 'facebook', times: ['10:00 AM', '02:00 PM', '07:00 PM'], engagement: 75 },
-    { platform: 'instagram', times: ['09:00 AM', '02:00 PM', '07:00 PM'], engagement: 84 },
-    { platform: 'bluesky', times: ['09:30 AM', '01:30 PM', '06:30 PM'], engagement: 78 },
-    { platform: 'tiktok', times: ['10:00 AM', '03:00 PM', '09:00 PM'], engagement: 87 },
-    { platform: 'youtube', times: ['10:00 AM', '02:00 PM', '07:00 PM'], engagement: 85 }
+    { platform: 'twitter', times: ['10:00 AM', '05:00 PM', '07:30 PM'], engagement: 96 },
+    { platform: 'facebook', times: ['10:00 AM', '03:00 PM', '07:30 PM'], engagement: 91 },
+    { platform: 'instagram', times: ['10:00 AM', '04:30 PM', '07:30 PM'], engagement: 94 },
+    { platform: 'bluesky', times: ['10:30 AM', '05:30 PM', '09:00 PM'], engagement: 97 },
+    { platform: 'tiktok', times: ['09:30 AM', '03:30 PM', '08:30 PM'], engagement: 96 },
+    { platform: 'youtube', times: ['10:00 AM', '03:30 PM', '08:00 PM'], engagement: 95 }
   ]
 };
 
@@ -5477,14 +5477,16 @@ function processCSVData(rows) {
   const fileText = JSON.stringify(rows).toLowerCase();
   if (fileText.includes('bluesky') || fileText.includes('bsky')) {
     platform = 'bluesky';
-  } else if (fileText.includes('youtube') || fileText.includes('video title')) {
-    platform = 'youtube';
   } else if (fileText.includes('tiktok') || fileText.includes('play count')) {
     platform = 'tiktok';
+  } else if (fileText.includes('youtube') || fileText.includes('subscribers') || fileText.includes('watch time')) {
+    platform = 'youtube';
   } else if (fileText.includes('tweet') || fileText.includes('twitter') || fileText.includes('impressions')) {
     platform = 'twitter';
   } else if (fileText.includes('facebook') || fileText.includes('organic reach')) {
     platform = 'facebook';
+  } else if (fileText.includes('instagram') || fileText.includes('insta')) {
+    platform = 'instagram';
   }
 
   // 2. Scan for "best time to post" summary row (like BlueSky Overview layout)
