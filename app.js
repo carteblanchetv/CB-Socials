@@ -943,7 +943,13 @@ function updateFormOptimumTimes() {
   
   const dateVal = elements.formPostDate.value;
   if (!dateVal) return;
-  const d = new Date(dateVal);
+  let d;
+  if (typeof dateVal === 'string' && dateVal.includes('-')) {
+    const parts = dateVal.split('-');
+    d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10), 12, 0, 0);
+  } else {
+    d = new Date(dateVal);
+  }
   if (isNaN(d.getTime())) return;
   
   const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -1036,7 +1042,13 @@ function updatePushOptimumTimes(plat, dateVal) {
   container.innerHTML = '';
   
   if (!dateVal) return;
-  const d = new Date(dateVal);
+  let d;
+  if (typeof dateVal === 'string' && dateVal.includes('-')) {
+    const parts = dateVal.split('-');
+    d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10), 12, 0, 0);
+  } else {
+    d = new Date(dateVal);
+  }
   if (isNaN(d.getTime())) return;
   
   const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
