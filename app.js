@@ -846,6 +846,14 @@ const elements = {
   dbStatusText: document.getElementById('db-status-text'),
   btnBackupStatus: document.getElementById('btn-backup-status'),
   backupStatusText: document.getElementById('backup-status-text'),
+  btnLocalBackup: document.getElementById('btn-local-backup'),
+  localBackupModal: document.getElementById('local-backup-modal'),
+  localBackupCounts: document.getElementById('local-backup-counts'),
+  btnLocalBackupClose: document.getElementById('btn-local-backup-close'),
+  btnLocalBackupCancel: document.getElementById('btn-local-backup-cancel'),
+  btnExportJsonBackup: document.getElementById('btn-export-json-backup'),
+  btnImportJsonBackup: document.getElementById('btn-import-json-backup'),
+  jsonBackupFileInput: document.getElementById('json-backup-file-input'),
   btnLogout: document.getElementById('btn-logout'),
   
   authOverlay: document.getElementById('auth-overlay'),
@@ -2098,6 +2106,28 @@ function initEvents() {
   if (elements.btnBackupStatus) {
     elements.btnBackupStatus.addEventListener('click', () => {
       runAutoBackupToFirestore({ manual: true, reason: 'manual-click' });
+    });
+  }
+
+  if (elements.btnLocalBackup) {
+    elements.btnLocalBackup.addEventListener('click', openLocalBackupModal);
+  }
+  if (elements.btnLocalBackupClose) {
+    elements.btnLocalBackupClose.addEventListener('click', closeLocalBackupModal);
+  }
+  if (elements.btnLocalBackupCancel) {
+    elements.btnLocalBackupCancel.addEventListener('click', closeLocalBackupModal);
+  }
+  if (elements.btnExportJsonBackup) {
+    elements.btnExportJsonBackup.addEventListener('click', exportDashboardJsonBackup);
+  }
+  if (elements.btnImportJsonBackup && elements.jsonBackupFileInput) {
+    elements.btnImportJsonBackup.addEventListener('click', () => elements.jsonBackupFileInput.click());
+    elements.jsonBackupFileInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files.length > 0) {
+        importAndMergeDashboardJsonBackup(e.target.files[0]);
+      }
+      e.target.value = '';
     });
   }
 
@@ -4613,6 +4643,155 @@ function stopAutoBackupLoop() {
   if (elements.btnBackupStatus) {
     elements.btnBackupStatus.style.display = 'none';
   }
+}
+
+// ── Local JSON Backup Export & Non-Destructive Merge Restore ────────────────
+function openLocalBackupModal() {
+  if (!elements.localBackupModal) return;
+  if (elements.localBackupCounts) {
+    const postsCount = (appState.posts || []).length;
+    const storiesCount = (appState.stories || []).length;
+    const copyCount = (appState.copyLibrary || []).length;
+    const notesCount = (appState.calendarNotes || []).length;
+    const pendingCount = pendingPostSyncIds.size;
+    elements.localBackupCounts.innerHTML = `
+      <span class="hp-stat-chip">Posts <strong>${postsCount}</strong></span>
+      <span class="hp-stat-chip">Stories <strong>${storiesCount}</strong></span>
+      <span class="hp-stat-chip">Copy <strong>${copyCount}</strong></span>
+      <span class="hp-stat-chip">Notes <strong>${notesCount}</strong></span>
+      ${pendingCount > 0 ? `<span class="hp-stat-chip chip-promo">Unsynced <strong>${pendingCount}</strong></span>` : ''}
+    `;
+  }
+  elements.localBackupModal.style.display = 'flex';
+}
+
+function closeLocalBackupModal() {
+  if (elements.localBackupModal) {
+    elements.localBackupModal.style.display = 'none';
+  }
+}
+
+function exportDashboardJsonBackup() {
+  const payload = {
+    exportedAt: new Date().toISOString(),
+    posts: appState.posts || [],
+    stories: appState.stories || [],
+    copyLibrary: appState.copyLibrary || [],
+    calendarNotes: appState.calendarNotes || []
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 16);
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `cb_socials_backup_${stamp}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  showToast(`Downloaded backup (${payload.posts.length} posts)!`);
+}
+
+function importAndMergeDashboardJsonBackup(file) {
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    try {
+      const data = JSON.parse(ev.target.result);
+      const importedPosts = Array.isArray(data) ? data : (Array.isArray(data.posts) ? data.posts : []);
+      const importedNotes = Array.isArray(data.calendarNotes) ? data.calendarNotes : [];
+      const importedCopy = Array.isArray(data.copyLibrary) ? data.copyLibrary : [];
+
+      let addedPosts = 0;
+      let updatedPosts = 0;
+      const changedPostIds = [];
+      const existingMap = new Map((appState.posts || []).map(p => [p.id, p]));
+
+      importedPosts.forEach(p => {
+        if (!p || !p.title || !p.scheduledDate) return;
+        const id = p.id || `post-import-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        const normalized = {
+          ...p,
+          id,
+          platforms: Array.isArray(p.platforms) ? p.platforms : [],
+          postType: p.postType || '',
+          assetNote: p.assetNote || '',
+          status: p.status || 'Scheduled',
+          updatedAt: p.updatedAt || new Date().toISOString()
+        };
+        const existing = existingMap.get(id);
+        if (!existing) {
+          existingMap.set(id, normalized);
+          changedPostIds.push(id);
+          addedPosts++;
+        } else if (
+          existing.title !== normalized.title ||
+          existing.text !== normalized.text ||
+          existing.scheduledDate !== normalized.scheduledDate ||
+          existing.scheduledTime !== normalized.scheduledTime ||
+          existing.postType !== normalized.postType ||
+          existing.assetNote !== normalized.assetNote ||
+          existing.status !== normalized.status
+        ) {
+          existingMap.set(id, normalized);
+          changedPostIds.push(id);
+          updatedPosts++;
+        }
+      });
+
+      if (changedPostIds.length > 0) {
+        appState.posts = Array.from(existingMap.values());
+        saveState(changedPostIds);
+      }
+
+      // Merge any missing calendar notes
+      if (importedNotes.length > 0) {
+        const noteMap = new Map((appState.calendarNotes || []).map(n => [n.date, n]));
+        let notesChanged = false;
+        importedNotes.forEach(n => {
+          if (n && n.date && n.text && !noteMap.has(n.date)) {
+            noteMap.set(n.date, n);
+            pendingNoteSyncDates.add(n.date);
+            notesChanged = true;
+          }
+        });
+        if (notesChanged) {
+          appState.calendarNotes = Array.from(noteMap.values());
+          localStorage.setItem('cbsocials_calendar_notes', JSON.stringify(appState.calendarNotes));
+          persistPendingExtraSyncIds();
+        }
+      }
+
+      // Merge any missing copy library entries
+      if (importedCopy.length > 0) {
+        const copyMap = new Map((appState.copyLibrary || []).map(c => [c.id, c]));
+        let copyChanged = false;
+        importedCopy.forEach(c => {
+          if (c && c.id && !copyMap.has(c.id)) {
+            copyMap.set(c.id, c);
+            pendingCopySyncIds.add(c.id);
+            copyChanged = true;
+          }
+        });
+        if (copyChanged) {
+          appState.copyLibrary = Array.from(copyMap.values());
+          localStorage.setItem('cbsocials_copy_library', JSON.stringify(appState.copyLibrary));
+          persistPendingExtraSyncIds();
+        }
+      }
+
+      renderDrafts();
+      renderCalendar();
+      renderFeedSimulator();
+      renderHolidayPlanner();
+      renderCopyLibrary();
+      closeLocalBackupModal();
+      showToast(`Merged backup: +${addedPosts} new, ${updatedPosts} updated post(s).`);
+    } catch (err) {
+      console.error('Failed to import JSON backup:', err);
+      showToast('Invalid backup JSON file.');
+    }
+  };
+  reader.readAsText(file);
 }
 
 // ── Cloud Firestore Tracked Articles Sync ──────────────────────────────────────────────
