@@ -791,12 +791,9 @@ const elements = {
   btnDbSettingsCancel: document.getElementById('btn-db-settings-cancel'),
   btnDbSettingsClose: document.getElementById('btn-db-settings-close'),
 
-  // News Monitor DOM elements
+  // Workspace Navigation & Dec/Jan Planner DOM elements
   navBtnCalendar: document.getElementById('nav-btn-calendar'),
   navBtnHolidayPlanner: document.getElementById('nav-btn-holiday-planner'),
-  navBtnNews: document.getElementById('nav-btn-news'),
-  navBtnGlobalNews: document.getElementById('nav-btn-global-news'),
-  navBtnPressReleases: document.getElementById('nav-btn-press-releases'),
   holidayPlannerWorkspace: document.getElementById('holiday-planner-workspace'),
   hpSeasonPrev: document.getElementById('hp-season-prev'),
   hpSeasonNext: document.getElementById('hp-season-next'),
@@ -810,38 +807,8 @@ const elements = {
   hpWeekStrip: document.getElementById('hp-week-strip'),
   hpTimelineContainer: document.getElementById('hp-timeline-container'),
   hpPreviewContainer: document.getElementById('hp-preview-container'),
-  newsMonitorGrid: document.getElementById('news-monitor-grid'),
   panelScheduler: document.getElementById('panel-scheduler'),
-  dashboardGrid: document.querySelector('.dashboard-grid:not(.news-monitor-grid)'),
-  newsKeywordInput: document.getElementById('news-keyword-input'),
-  btnAddKeyword: document.getElementById('btn-add-keyword'),
-  keywordPillsContainer: document.getElementById('keyword-pills-container'),
-  liveFeedContent: document.getElementById('live-feed-content'),
-  btnClearFeed: document.getElementById('btn-clear-feed'),
-  btnManualNewsAdd: document.getElementById('btn-add-news-manual'),
-  newsSearchInput: document.getElementById('news-search-input'),
-  newsCategoriesList: document.getElementById('news-categories-list'),
-  newsModal: document.getElementById('news-modal'),
-  newsForm: document.getElementById('news-form'),
-  newsFormId: document.getElementById('news-form-id'),
-  newsFormTitle: document.getElementById('news-form-title'),
-  newsFormCategory: document.getElementById('news-form-category'),
-  newsFormSource: document.getElementById('news-form-source'),
-  newsFormSummary: document.getElementById('news-form-summary'),
-  btnNewsCancel: document.getElementById('btn-news-cancel'),
-  btnNewsModalClose: document.getElementById('btn-news-modal-close'),
-  newsTabs: document.querySelectorAll('.panel-news-categories .hub-tab-switcher button'),
-  
-  // RSS Feed references
-  btnFetchFeed: document.getElementById('btn-fetch-feed'),
-  btnManageRss: document.getElementById('btn-manage-rss'),
-  rssManagerModal: document.getElementById('rss-manager-modal'),
-  btnRssManagerClose: document.getElementById('btn-rss-manager-close'),
-  btnRssManagerDone: document.getElementById('btn-rss-manager-done'),
-  rssFeedForm: document.getElementById('rss-feed-form'),
-  rssFeedUrl: document.getElementById('rss-feed-url'),
-  rssFeedsList: document.getElementById('rss-feeds-list'),
-  liveFeedSubtitle: document.getElementById('live-feed-subtitle')
+  dashboardGrid: document.querySelector('.dashboard-grid')
 };
 
 // Custom Suggestions Generator based on local parsed CSV data
@@ -1589,28 +1556,19 @@ function showToast(message) {
   }, 2500);
 }
 
-// Function to switch between workspaces (Calendar vs Dec/Jan Planner vs Local News vs Global News vs Press Releases)
+// Function to switch between workspaces (Calendar Workspace vs Dec / Jan Planner)
 function switchWorkspace(tab) {
-  appState.currentWorkspace = tab;
-  localStorage.setItem('cb_current_workspace', tab);
+  const activeTab = tab === 'holiday-planner' ? 'holiday-planner' : 'calendar';
+  appState.currentWorkspace = activeTab;
+  localStorage.setItem('cb_current_workspace', activeTab);
 
-  if (elements.navBtnCalendar && elements.navBtnNews && elements.navBtnGlobalNews) {
-    elements.navBtnCalendar.classList.toggle('active', tab === 'calendar');
-    if (elements.navBtnHolidayPlanner) {
-      elements.navBtnHolidayPlanner.classList.toggle('active', tab === 'holiday-planner');
-    }
-    elements.navBtnNews.classList.toggle('active', tab === 'news');
-    elements.navBtnGlobalNews.classList.toggle('active', tab === 'global-news');
-    if (elements.navBtnPressReleases) {
-      elements.navBtnPressReleases.classList.toggle('active', tab === 'press-releases');
-    }
+  if (elements.navBtnCalendar) {
+    elements.navBtnCalendar.classList.toggle('active', activeTab === 'calendar');
+  }
+  if (elements.navBtnHolidayPlanner) {
+    elements.navBtnHolidayPlanner.classList.toggle('active', activeTab === 'holiday-planner');
   }
 
-  const liveFeedSubtitle = document.getElementById('live-feed-subtitle');
-  const panelKeywordsTitle = document.querySelector('.panel-keywords .panel-title');
-  const panelKeywordsSubtitle = document.querySelector('.panel-keywords .panel-subtitle');
-
-  // Remove all workspace classes
   document.body.classList.remove(
     'body-workspace-calendar',
     'body-workspace-holiday-planner',
@@ -1619,49 +1577,17 @@ function switchWorkspace(tab) {
     'body-workspace-press-releases'
   );
 
-  if (tab === 'calendar') {
-    document.body.classList.add('body-workspace-calendar');
-    if (elements.newsMonitorGrid) elements.newsMonitorGrid.style.display = 'none';
-    if (elements.holidayPlannerWorkspace) elements.holidayPlannerWorkspace.style.display = 'none';
-    if (elements.panelScheduler) elements.panelScheduler.style.display = 'flex';
-    if (elements.dashboardGrid) elements.dashboardGrid.style.display = 'grid';
-  } else if (tab === 'holiday-planner') {
+  if (activeTab === 'holiday-planner') {
     document.body.classList.add('body-workspace-holiday-planner');
     if (elements.panelScheduler) elements.panelScheduler.style.display = 'none';
     if (elements.dashboardGrid) elements.dashboardGrid.style.display = 'none';
-    if (elements.newsMonitorGrid) elements.newsMonitorGrid.style.display = 'none';
     if (elements.holidayPlannerWorkspace) elements.holidayPlannerWorkspace.style.display = 'flex';
     renderHolidayPlanner();
   } else {
-    if (tab === 'global-news') {
-      document.body.classList.add('body-workspace-global-news');
-      if (liveFeedSubtitle) liveFeedSubtitle.textContent = 'Live Global RSS headlines wire';
-      if (panelKeywordsTitle) panelKeywordsTitle.textContent = 'Global Keyword Monitor';
-      if (panelKeywordsSubtitle) panelKeywordsSubtitle.textContent = 'Filter global news updates';
-    } else if (tab === 'press-releases') {
-      document.body.classList.add('body-workspace-press-releases');
-      if (liveFeedSubtitle) liveFeedSubtitle.textContent = 'Live Press Releases wire';
-      if (panelKeywordsTitle) panelKeywordsTitle.textContent = 'Press Releases Keyword Monitor';
-      if (panelKeywordsSubtitle) panelKeywordsSubtitle.textContent = 'Filter press releases';
-    } else {
-      document.body.classList.add('body-workspace-news');
-      if (liveFeedSubtitle) liveFeedSubtitle.textContent = 'Live Local RSS headlines wire';
-      if (panelKeywordsTitle) panelKeywordsTitle.textContent = 'Local Keyword Monitor';
-      if (panelKeywordsSubtitle) panelKeywordsSubtitle.textContent = 'Filter local news updates';
-    }
-
-    if (elements.panelScheduler) elements.panelScheduler.style.display = 'none';
-    if (elements.dashboardGrid) elements.dashboardGrid.style.display = 'none';
+    document.body.classList.add('body-workspace-calendar');
     if (elements.holidayPlannerWorkspace) elements.holidayPlannerWorkspace.style.display = 'none';
-    if (elements.newsMonitorGrid) elements.newsMonitorGrid.style.display = 'grid';
-    
-    appState.newsFeedPage = 1; // Reset pagination page to 1
-    renderKeywords();
-    renderNewsTabsSwitcher();
-    renderRssFeedsList();
-    renderLiveFeed();
-    renderTrackedNews();
-    fetchLiveRSSFeeds();
+    if (elements.panelScheduler) elements.panelScheduler.style.display = 'flex';
+    if (elements.dashboardGrid) elements.dashboardGrid.style.display = 'grid';
   }
 }
 
@@ -2043,13 +1969,10 @@ function initEvents() {
   // Add Story button
   elements.btnAddStory.addEventListener('click', () => openStoryModal());
 
-  // ── News Monitor & Planner Tab Navigation ────────────────────────
+  // ── Workspace Tab Navigation ────────────────────────
   const workspaceButtons = [
     elements.navBtnCalendar,
-    elements.navBtnHolidayPlanner,
-    elements.navBtnNews,
-    elements.navBtnGlobalNews,
-    elements.navBtnPressReleases
+    elements.navBtnHolidayPlanner
   ].filter(Boolean);
 
   workspaceButtons.forEach(btn => {
@@ -2070,17 +1993,11 @@ function initEvents() {
   // Story modal close
   elements.btnStoryModalClose.addEventListener('click', closeStoryModal);
   elements.btnStoryCancel.addEventListener('click', closeStoryModal);
-  // Article Reader modal close handlers
-  const btnArticleReaderClose = document.getElementById('btn-article-reader-close');
-  const btnArticleReaderCloseAction = document.getElementById('btn-article-reader-close-action');
-  if (btnArticleReaderClose) btnArticleReaderClose.addEventListener('click', closeArticleReaderModal);
-  if (btnArticleReaderCloseAction) btnArticleReaderCloseAction.addEventListener('click', closeArticleReaderModal);
 
   window.addEventListener('click', (e) => {
     if (e.target === elements.storyModal) closeStoryModal();
     if (e.target === elements.calendarNoteModal) closeCalendarNoteModal();
     if (e.target === elements.pushCalendarModal) closePushToCalendarModal();
-    if (e.target === document.getElementById('article-reader-modal')) closeArticleReaderModal();
   });
 
   // Add copy version textarea
@@ -2485,260 +2402,6 @@ function initEvents() {
     });
   }
 
-  // ── News Monitor Event Listeners ─────────────────────
-  if (elements.btnAddKeyword) {
-    elements.btnAddKeyword.addEventListener('click', () => {
-      const val = elements.newsKeywordInput.value.trim().toLowerCase();
-      if (val) {
-        const kwInfo = getCurrentWorkspaceKeywordsInfo();
-        const keywordsArray = kwInfo.array;
-        const storageKey = kwInfo.key;
-        
-        if (!keywordsArray.includes(val)) {
-          keywordsArray.push(val);
-          localStorage.setItem(storageKey, JSON.stringify(keywordsArray));
-          elements.newsKeywordInput.value = '';
-          appState.newsFeedPage = 1; // Reset pagination page to 1
-          renderKeywords();
-          renderLiveFeed(); // Update the live feed immediately to reflect the new keyword filter
-          showToast(`Keyword "${val}" added!`);
-          saveSettingsToCloud();
-        }
-      }
-    });
-  }
-
-  if (elements.newsKeywordInput) {
-    elements.newsKeywordInput.addEventListener('keypress', (e) => {
-      if (e.key === 'Enter') {
-        elements.btnAddKeyword.click();
-      }
-    });
-  }
-
-  if (elements.btnClearFeed) {
-    elements.btnClearFeed.addEventListener('click', () => {
-      appState.liveNewsFeed = [];
-      localStorage.setItem('cb_live_news_feed', JSON.stringify(appState.liveNewsFeed));
-      renderLiveFeed();
-      showToast('Live news feed cleared.');
-    });
-  }
-
-  if (elements.btnManualNewsAdd) {
-    elements.btnManualNewsAdd.addEventListener('click', () => {
-      openNewsModal();
-    });
-  }
-
-  if (elements.newsSearchInput) {
-    elements.newsSearchInput.addEventListener('input', (e) => {
-      appState.newsSearchQuery = e.target.value.toLowerCase();
-      renderTrackedNews();
-    });
-  }
-
-  if (elements.newsForm) {
-    elements.newsForm.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const id = elements.newsFormId.value;
-      const title = elements.newsFormTitle.value.trim();
-      const category = elements.newsFormCategory.value;
-      const source = elements.newsFormSource.value.trim() || 'Manual Entry';
-      const summary = elements.newsFormSummary.value.trim();
-
-      if (id) {
-        // Edit existing
-        const idx = appState.trackedNewsItems.findIndex(item => item.id === id);
-        if (idx !== -1) {
-          appState.trackedNewsItems[idx] = { id, title, category, source, summary, timestamp: new Date().toISOString() };
-          showToast('Tracked news article updated!');
-        }
-      } else {
-        // Add new
-        appState.trackedNewsItems.unshift({
-          id: `news-${Date.now()}`,
-          title, category, source, summary,
-          timestamp: new Date().toISOString()
-        });
-        showToast('News article added to tracking!');
-      }
-
-      localStorage.setItem('cb_tracked_news_items', JSON.stringify(appState.trackedNewsItems));
-      closeNewsModal();
-      renderTrackedNews();
-      saveTrackedNewsToCloud();
-    });
-  }
-
-  if (elements.btnNewsCancel) elements.btnNewsCancel.addEventListener('click', closeNewsModal);
-  if (elements.btnNewsModalClose) elements.btnNewsModalClose.addEventListener('click', closeNewsModal);
-
-  // Auto-Scrape Article Link Click Handler
-  const btnNewsScrape = document.getElementById('btn-news-scrape');
-  if (btnNewsScrape) {
-    btnNewsScrape.addEventListener('click', async () => {
-      const urlInput = document.getElementById('news-scrape-url');
-      const statusSpan = document.getElementById('news-scrape-status');
-      if (!urlInput || !urlInput.value.trim()) {
-        showToast('Please enter a valid URL first!');
-        return;
-      }
-      
-      const targetUrl = urlInput.value.trim();
-      statusSpan.textContent = 'Contacting proxies and downloading article...';
-      statusSpan.style.color = 'var(--color-accent)';
-      btnNewsScrape.disabled = true;
-      
-      let htmlText = '';
-      let success = false;
-      
-      // Attempt sequential proxy fetches using the timeout-backed PROXY_PROVIDERS chain
-      for (let i = 0; i < PROXY_PROVIDERS.length; i++) {
-        const provider = PROXY_PROVIDERS[i];
-        if (provider.name === 'rss2json') continue; // Skip rss2json since it outputs structured feed JSON, not raw web page HTML
-        try {
-          console.log(`[Scrape] Trying proxy (${provider.name}) to fetch: ${targetUrl}`);
-          const resObj = await provider.fetch(targetUrl);
-          if (resObj && resObj.content) {
-            htmlText = resObj.content;
-            success = true;
-            console.log(`[Scrape] Success via ${provider.name}`);
-            break;
-          }
-        } catch (e) {
-          console.warn(`[Scrape] ${provider.name} failed for ${targetUrl}: ${e.message}`);
-        }
-      }
-      
-      if (!success || !htmlText) {
-        statusSpan.textContent = 'Failed to extract content. Please copy & paste details manually.';
-        statusSpan.style.color = 'var(--color-danger)';
-        btnNewsScrape.disabled = false;
-        showToast('Auto-Fill failed to fetch content.');
-        return;
-      }
-      
-      try {
-        const parser = new DOMParser();
-        const doc = parser.parseFromString(htmlText, "text/html");
-        
-        // Extract title
-        let extractedTitle = doc.querySelector('meta[property="og:title"]')?.getAttribute('content') ||
-                             doc.querySelector('meta[name="twitter:title"]')?.getAttribute('content') ||
-                             doc.title ||
-                             doc.querySelector('title')?.textContent ||
-                             '';
-        extractedTitle = extractedTitle.trim();
-        
-        // Extract description / summary
-        let extractedSummary = doc.querySelector('meta[property="og:description"]')?.getAttribute('content') ||
-                               doc.querySelector('meta[name="twitter:description"]')?.getAttribute('content') ||
-                               doc.querySelector('meta[name="description"]')?.getAttribute('content') ||
-                               '';
-        extractedSummary = extractedSummary.trim();
-        
-        // If summary is empty, grab paragraphs
-        if (!extractedSummary) {
-          const paragraphs = Array.from(doc.querySelectorAll('p')).slice(0, 3);
-          extractedSummary = paragraphs.map(p => p.textContent.trim()).filter(t => t.length > 20).join(' ');
-          if (extractedSummary.length > 250) {
-            extractedSummary = extractedSummary.substring(0, 247) + '...';
-          }
-        }
-        
-        // Extract source
-        let extractedSource = doc.querySelector('meta[property="og:site_name"]')?.getAttribute('content') || '';
-        extractedSource = extractedSource.trim();
-        
-        // Fallback to domain name from URL
-        if (!extractedSource) {
-          try {
-            const parsedUrl = new URL(targetUrl);
-            extractedSource = parsedUrl.hostname.replace('www.', '');
-          } catch (e) {
-            extractedSource = 'External Link';
-          }
-        }
-        
-        // Fill form fields
-        if (extractedTitle && elements.newsFormTitle) {
-          elements.newsFormTitle.value = extractedTitle;
-        }
-        if (extractedSummary && elements.newsFormSummary) {
-          elements.newsFormSummary.value = extractedSummary;
-        }
-        if (elements.newsFormSource) {
-          elements.newsFormSource.value = extractedSource ? `${extractedSource} (${targetUrl})` : targetUrl;
-        }
-        
-        statusSpan.textContent = `Auto-fill complete from ${extractedSource}!`;
-        statusSpan.style.color = '#10b981';
-        showToast('Article details successfully extracted!');
-      } catch (err) {
-        console.error('Error parsing scraped HTML:', err);
-        statusSpan.textContent = 'Failed to parse page content. Copy details manually.';
-        statusSpan.style.color = 'var(--color-danger)';
-      } finally {
-        btnNewsScrape.disabled = false;
-      }
-    });
-  }
-
-  // Category filter tabs switching
-  renderNewsTabsSwitcher();
-
-  // RSS Feed triggers
-  if (elements.btnFetchFeed) {
-    elements.btnFetchFeed.addEventListener('click', async () => {
-      const refreshIcon = elements.btnFetchFeed.querySelector('.icon-refresh');
-      if (refreshIcon) refreshIcon.classList.add('spinning');
-      elements.btnFetchFeed.disabled = true;
-
-      try {
-        await fetchLiveRSSFeeds();
-        showToast('RSS Feeds refreshed successfully!');
-      } catch (err) {
-        console.error('Manual refresh failed:', err);
-        showToast('Failed to refresh some feeds.');
-      } finally {
-        if (refreshIcon) refreshIcon.classList.remove('spinning');
-        elements.btnFetchFeed.disabled = false;
-      }
-    });
-  }
-
-  if (elements.btnManageRss) {
-    elements.btnManageRss.addEventListener('click', () => {
-      openRssManagerModal();
-    });
-  }
-
-  if (elements.btnRssManagerClose) elements.btnRssManagerClose.addEventListener('click', closeRssManagerModal);
-  if (elements.btnRssManagerDone) elements.btnRssManagerDone.addEventListener('click', closeRssManagerModal);
-
-  if (elements.rssFeedForm) {
-    elements.rssFeedForm.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const rawUrl = elements.rssFeedUrl.value.trim();
-      const url = normalizeRssUrl(rawUrl);
-      const feedsInfo = getCurrentWorkspaceFeedsInfo();
-      const feeds = feedsInfo.array;
-
-      if (url && !feeds.includes(url)) {
-        feeds.push(url);
-        feedsInfo.set(feeds);
-        localStorage.setItem(feedsInfo.key, JSON.stringify(feeds));
-        elements.rssFeedUrl.value = '';
-        renderRssFeedsList();
-        fetchLiveRSSFeeds();
-        showToast('RSS Feed added!');
-        saveSettingsToCloud();
-      } else if (feeds.includes(url)) {
-        showToast('RSS Feed is already in the list!');
-      }
-    });
-  }
 }
 
 // ── Copy Library Modal Helpers ────────────────────────────────────────────────
@@ -5812,8 +5475,6 @@ async function initAuth() {
       setupRealtimeSubscription();
       setupRealtimeCalendarNotesSubscription();
       setupRealtimePostsSubscription();
-      setupRealtimeSettingsSubscription();
-      setupRealtimeTrackedNewsSubscription();
       setupRealtimeCopyLibrarySubscription();
     }
   });
@@ -5956,54 +5617,6 @@ function setupRealtimeSubscription() {
 
 // 9. Startup Initialization
 function init() {
-  // Guard against missing/corrupted keyword structures
-  if (!appState.newsKeywords || !Array.isArray(appState.newsKeywords)) {
-    appState.newsKeywords = ['eskom', 'corruption', 'load shedding', 'inflation', 'policy', 'delivery'];
-    localStorage.setItem('cb_news_keywords', JSON.stringify(appState.newsKeywords));
-  }
-  if (!appState.globalNewsKeywords || !Array.isArray(appState.globalNewsKeywords)) {
-    appState.globalNewsKeywords = ['united nations', 'climate change', 'election', 'global economy', 'protest', 'technology'];
-    localStorage.setItem('cb_global_news_keywords', JSON.stringify(appState.globalNewsKeywords));
-  }
-  if (!appState.pressReleasesKeywords || !Array.isArray(appState.pressReleasesKeywords)) {
-    appState.pressReleasesKeywords = ['press release', 'announcement', 'launch', 'partnership', 'acquisition'];
-    localStorage.setItem('cb_press_releases_keywords', JSON.stringify(appState.pressReleasesKeywords));
-  }
-
-  // Guard against empty press releases feeds array
-  const defaultPressFeeds = [
-    'https://www.da.org.za/feed',
-    'https://news.google.com/rss/search?q=%22Economic+Freedom+Fighters%22+OR+source:EFF&hl=en-ZA&gl=ZA&ceid=ZA:en',
-    'https://www.anc1912.org.za/feed/',
-    'https://news.google.com/rss/search?q=%22uMkhonto+weSizwe%22+OR+%22MK+Party%22&hl=en-ZA&gl=ZA&ceid=ZA:en',
-    'https://news.google.com/rss/search?q=%22Inkatha+Freedom+Party%22+OR+source:IFP&hl=en-ZA&gl=ZA&ceid=ZA:en',
-    'https://news.google.com/rss/search?q=%22Patriotic+Alliance%22&hl=en-ZA&gl=ZA&ceid=ZA:en',
-    'https://www.actionsa.org.za/feed/',
-    'https://www.vfplus.org.za/feed',
-    'https://cosatu.org.za/feed/',
-    'https://news.google.com/rss/search?q=%22South+African+Federation+of+Trade+Unions%22+OR+SAFTU&hl=en-ZA&gl=ZA&ceid=ZA:en',
-    'https://tac.org.za/feed/',
-    'https://www.outa.co.za/feed',
-    'https://www.corruptionwatch.org.za/feed/',
-    'https://casac.org.za/feed/',
-    'https://section27.org.za/feed/',
-    'https://www.sanews.gov.za/rss.xml'
-  ];
-  if (!appState.pressReleasesFeeds || !Array.isArray(appState.pressReleasesFeeds) || appState.pressReleasesFeeds.length === 0) {
-    appState.pressReleasesFeeds = defaultPressFeeds;
-    localStorage.setItem('cb_press_releases_feeds', JSON.stringify(appState.pressReleasesFeeds));
-  }
-
-  // Clean, normalize and remove duplicates from stored RSS feeds
-  if (appState.rssFeeds && Array.isArray(appState.rssFeeds)) {
-    appState.rssFeeds = Array.from(new Set(appState.rssFeeds.map(normalizeRssUrl)));
-    localStorage.setItem('cb_rss_feeds', JSON.stringify(appState.rssFeeds));
-  }
-  if (appState.globalRssFeeds && Array.isArray(appState.globalRssFeeds)) {
-    appState.globalRssFeeds = Array.from(new Set(appState.globalRssFeeds.map(normalizeRssUrl)));
-    localStorage.setItem('cb_global_rss_feeds', JSON.stringify(appState.globalRssFeeds));
-  }
-
   // Highlight the tab matching the current activeDay
   if (elements.dayTabsList) {
     const currentTab = elements.dayTabsList.querySelector(`.day-tab[data-day="${appState.activeDay}"]`);
@@ -6024,14 +5637,8 @@ function init() {
   renderHolidayPlanner();
   updateStats();
   
-  // Set initial workspace (Calendar vs News Monitor) from storage
+  // Set initial workspace (Calendar Workspace vs Dec / Jan Planner) from storage
   switchWorkspace(appState.currentWorkspace);
-  
-  // Initialize News Monitor Background Simulation / Auto-Refresh Wire
-  initNewsWireLoop();
-  if (appState.newsFeedSource === 'live-rss') {
-    fetchLiveRSSFeeds();
-  }
 
   // Start by previewing the first post if any exists
   if (appState.posts.length > 0) {

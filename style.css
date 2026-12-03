@@ -3041,39 +3041,6 @@ textarea {
 }
 
 /* Workspace & Theme Specific Accents */
-.body-workspace-news {
-  --primary: #34d399;
-  --primary-hover: #10b981;
-  --primary-glow: rgba(52, 211, 153, 0.35);
-}
-.body-workspace-news[data-theme="light"] {
-  --primary: #059669;
-  --primary-hover: #047857;
-  --primary-glow: rgba(5, 150, 105, 0.15);
-}
-
-.body-workspace-global-news {
-  --primary: #fb7185;
-  --primary-hover: #f43f5e;
-  --primary-glow: rgba(251, 113, 133, 0.35);
-}
-.body-workspace-global-news[data-theme="light"] {
-  --primary: #e11d48;
-  --primary-hover: #be123c;
-  --primary-glow: rgba(225, 29, 72, 0.15);
-}
-
-.body-workspace-press-releases {
-  --primary: #fbbf24;
-  --primary-hover: #f59e0b;
-  --primary-glow: rgba(251, 191, 36, 0.35);
-}
-.body-workspace-press-releases[data-theme="light"] {
-  --primary: #d97706;
-  --primary-hover: #b45309;
-  --primary-glow: rgba(217, 119, 6, 0.15);
-}
-
 .body-workspace-calendar {
   --primary: #818cf8;
   --primary-hover: #6366f1;
