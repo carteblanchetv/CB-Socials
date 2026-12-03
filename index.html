@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;550;600;700&family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=4.84">
+  <link rel="stylesheet" href="style.css?v=4.85">
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="assets/CB%20Logo%20SMALL.png">
   <!-- Mammoth.js for client-side DOCX Word file parsing -->
@@ -72,6 +72,10 @@
         <button id="btn-db-status" class="btn btn-outline btn-db-status" title="Database Connection Status" style="margin-right: 0.25rem; font-size: 0.75rem; padding: 0.4rem 0.65rem;">
           <span class="db-status-dot" id="db-status-dot"></span>
           <span id="db-status-text">Local Mode</span>
+        </button>
+        <button id="btn-backup-status" class="btn btn-outline btn-backup-status" title="Automatically backs up all content to Firestore every 5 minutes. Click to back up now." style="margin-right: 0.25rem; font-size: 0.72rem; padding: 0.4rem 0.65rem; display: none;">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/><polyline points="9 14 11 16 15 12"/></svg>
+          <span id="backup-status-text">Auto-backup 5m</span>
         </button>
         <button id="btn-logout" class="btn btn-outline" title="Log Out" style="margin-right: 0.25rem; font-size: 0.75rem; padding: 0.4rem 0.65rem; display: none;">
           Log Out
@@ -937,6 +941,6 @@
     <span class="toast-message">Copied to clipboard!</span>
   </div>
 
-  <script src="app.js?v=4.94"></script>
+  <script src="app.js?v=4.95"></script>
 </body>
 </html>

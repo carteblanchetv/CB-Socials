@@ -4759,3 +4759,34 @@ textarea {
   background: rgba(45, 212, 191, 0.14);
   color: var(--primary);
 }
+
+/* ── 5-Minute Automatic Firestore Backup Status Pill ────────────────────── */
+.btn-backup-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--text-secondary);
+  border-color: var(--border-glass);
+  white-space: nowrap;
+}
+.btn-backup-status:hover {
+  color: var(--text-primary);
+  border-color: var(--primary);
+}
+.btn-backup-status.is-backing-up {
+  color: var(--primary);
+  border-color: var(--primary);
+  opacity: 0.85;
+}
+.btn-backup-status.backup-ok {
+  color: #34d399;
+  border-color: rgba(52, 211, 153, 0.3);
+}
+[data-theme="light"] .btn-backup-status.backup-ok {
+  color: #059669;
+  border-color: rgba(5, 150, 105, 0.3);
+}
+.btn-backup-status.backup-error {
+  color: #fbbf24;
+  border-color: rgba(251, 191, 36, 0.4);
+}

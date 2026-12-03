@@ -820,6 +820,8 @@ const elements = {
   btnDbStatus: document.getElementById('btn-db-status'),
   dbStatusDot: document.getElementById('db-status-dot'),
   dbStatusText: document.getElementById('db-status-text'),
+  btnBackupStatus: document.getElementById('btn-backup-status'),
+  backupStatusText: document.getElementById('backup-status-text'),
   btnLogout: document.getElementById('btn-logout'),
   
   authOverlay: document.getElementById('auth-overlay'),
@@ -2068,6 +2070,12 @@ function initEvents() {
   });
 
   initHolidayPlannerEvents();
+
+  if (elements.btnBackupStatus) {
+    elements.btnBackupStatus.addEventListener('click', () => {
+      runAutoBackupToFirestore({ manual: true, reason: 'manual-click' });
+    });
+  }
 
   // Import DOCX button
   elements.btnImportDocx.addEventListener('click', () => elements.docxFileInput.click());
@@ -4290,6 +4298,235 @@ async function deletePostFromDb(postId) {
   }
 }
 
+// ── Automatic 5-Minute Full Firestore Backup ─────────────────────────────────
+const AUTO_BACKUP_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
+let autoBackupIntervalId = null;
+let autoBackupCatchupTimerId = null;
+let autoBackupGlobalListenersBound = false;
+let isAutoBackupRunning = false;
+let lastAutoBackupMs = Number(localStorage.getItem('cbsocials_last_auto_backup_ms') || 0);
+
+function formatBackupClock(tsMs) {
+  if (!tsMs) return '';
+  const d = new Date(tsMs);
+  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+}
+
+function updateBackupStatusUi(state, customText = '') {
+  if (!elements.btnBackupStatus || !elements.backupStatusText) return;
+  elements.btnBackupStatus.classList.remove('is-backing-up', 'backup-ok', 'backup-error');
+
+  if (state === 'running') {
+    elements.btnBackupStatus.classList.add('is-backing-up');
+    elements.backupStatusText.textContent = 'Backing up...';
+    elements.btnBackupStatus.title = 'Backing up all posts, stories, copy library & notes to Firestore...';
+  } else if (state === 'ok') {
+    elements.btnBackupStatus.classList.add('backup-ok');
+    const clock = formatBackupClock(lastAutoBackupMs);
+    elements.backupStatusText.textContent = clock ? `Backed up ${clock}` : 'Auto-backup 5m';
+    elements.btnBackupStatus.title = `Last Firestore backup at ${clock || 'just now'} (runs automatically every 5 min). Click to back up now.`;
+  } else if (state === 'error') {
+    elements.btnBackupStatus.classList.add('backup-error');
+    elements.backupStatusText.textContent = customText || 'Backup retrying';
+    elements.btnBackupStatus.title = 'Last automatic backup failed — saved locally and will retry automatically. Click to retry now.';
+  } else {
+    const clock = formatBackupClock(lastAutoBackupMs);
+    elements.backupStatusText.textContent = clock ? `Backed up ${clock}` : 'Auto-backup 5m';
+    elements.btnBackupStatus.title = 'Automatically backs up all content to Firestore every 5 minutes. Click to back up now.';
+  }
+}
+
+async function commitChunkedFirestoreWrites(collectionName, items, mapItemFn, chunkSize = 200) {
+  const validItems = (items || []).filter(item => item && typeof item.id === 'string' && item.id.trim() !== '' && !item.id.includes('/'));
+  let written = 0;
+
+  for (let i = 0; i < validItems.length; i += chunkSize) {
+    const chunk = validItems.slice(i, i + chunkSize);
+    const batch = firestoreDb.batch();
+    chunk.forEach(item => {
+      const docRef = firestoreDb.collection(collectionName).doc(item.id);
+      batch.set(docRef, mapItemFn(item), { merge: true });
+    });
+    await batch.commit();
+    written += chunk.length;
+  }
+
+  return written;
+}
+
+async function runAutoBackupToFirestore({ manual = false, reason = 'interval-5m' } = {}) {
+  if (!firebaseAuth || !firestoreDb) return false;
+  const user = firebaseAuth.currentUser;
+  if (!user) return false;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    if (manual) showToast('Offline — content is saved locally and will back up when reconnected.');
+    return false;
+  }
+  if (isAutoBackupRunning) return false;
+
+  isAutoBackupRunning = true;
+  postsSyncInFlight++;
+  updateBackupStatusUi('running');
+
+  try {
+    const nowIso = new Date().toISOString();
+
+    // 1. Back up all scheduled / planner posts (including Gallery / Promo / Live & asset notes)
+    const postsCount = await commitChunkedFirestoreWrites(
+      'cbsocials_posts',
+      appState.posts,
+      (p) => ({
+        id: p.id,
+        storyId: p.storyId || null,
+        cvIdx: p.cvIdx !== undefined && p.cvIdx !== null ? p.cvIdx : null,
+        title: p.title || '',
+        text: p.text || '',
+        platforms: Array.isArray(p.platforms) ? p.platforms : [],
+        scheduledDate: p.scheduledDate || '',
+        scheduledTime: p.scheduledTime || '',
+        status: p.status || 'Draft',
+        postType: p.postType || '',
+        assetNote: p.assetNote || '',
+        updatedAt: p.updatedAt || nowIso,
+        userId: user.uid
+      })
+    );
+    pendingPostSyncIds.clear();
+    persistPendingPostSyncIds();
+
+    // 2. Back up all stories
+    const storiesCount = await commitChunkedFirestoreWrites(
+      'stories',
+      appState.stories,
+      (s) => ({
+        id: s.id,
+        txDate: s.txDate ? normalizeDateString(s.txDate) : 'TBC',
+        title: s.title || '',
+        legalNote: s.legalNote || '',
+        copyVersions: s.copyVersions || [],
+        updatedAt: s.updatedAt || nowIso,
+        userId: user.uid
+      })
+    );
+    appState.isDirty = false;
+    localStorage.removeItem('cbsocials_stories_dirty');
+
+    // 3. Back up copy library
+    const copyCount = await commitChunkedFirestoreWrites(
+      'copy_library',
+      appState.copyLibrary,
+      (c) => ({
+        id: c.id,
+        title: c.title || '',
+        category: c.category || 'General',
+        platforms: Array.isArray(c.platforms) ? c.platforms : [],
+        text: c.text || '',
+        updatedAt: c.updatedAt || nowIso,
+        userId: user.uid
+      })
+    );
+
+    // 4. Back up calendar notes (doc ID is the date string)
+    const validNotes = (appState.calendarNotes || []).filter(n => n && typeof n.date === 'string' && n.date.trim() !== '' && !n.date.includes('/'));
+    for (let i = 0; i < validNotes.length; i += 200) {
+      const chunk = validNotes.slice(i, i + 200);
+      const batch = firestoreDb.batch();
+      chunk.forEach(n => {
+        const docRef = firestoreDb.collection('calendar_notes').doc(n.date);
+        batch.set(docRef, {
+          date: n.date,
+          text: n.text || '',
+          updatedAt: n.updatedAt || nowIso,
+          userId: user.uid
+        }, { merge: true });
+      });
+      await batch.commit();
+    }
+
+    // 5. Record backup metadata in the allowed settings collection
+    await firestoreDb.collection('settings').doc('auto_backup_meta').set({
+      lastBackupAt: nowIso,
+      reason,
+      postCount: postsCount,
+      storyCount: storiesCount,
+      copyCount,
+      notesCount: validNotes.length,
+      backedUpBy: user.email || user.uid
+    }, { merge: true });
+
+    lastAutoBackupMs = Date.now();
+    localStorage.setItem('cbsocials_last_auto_backup_ms', String(lastAutoBackupMs));
+    updateBackupStatusUi('ok');
+    console.log(`[Auto-Backup] Completed (${reason}) — ${postsCount} posts, ${storiesCount} stories, ${copyCount} copy items, ${validNotes.length} notes backed up to Firestore.`);
+
+    if (manual) {
+      showToast(`All content backed up to Firestore (${postsCount} posts)!`);
+    }
+    return true;
+  } catch (err) {
+    console.error('[Auto-Backup] Firestore backup failed:', err);
+    updateBackupStatusUi('error');
+    if (manual) {
+      showToast('Backup error — content remains saved locally and will retry.');
+    }
+    return false;
+  } finally {
+    postsSyncInFlight = Math.max(0, postsSyncInFlight - 1);
+    isAutoBackupRunning = false;
+  }
+}
+
+function startAutoBackupLoop() {
+  stopAutoBackupLoop();
+  if (elements.btnBackupStatus) {
+    elements.btnBackupStatus.style.display = 'inline-flex';
+  }
+  updateBackupStatusUi(lastAutoBackupMs ? 'ok' : 'idle');
+
+  // Run every 5 minutes
+  autoBackupIntervalId = setInterval(() => {
+    runAutoBackupToFirestore({ manual: false, reason: 'interval-5m' });
+  }, AUTO_BACKUP_INTERVAL_MS);
+
+  // Catch up shortly after login if pending changes exist or >= 5 min since last backup
+  autoBackupCatchupTimerId = setTimeout(() => {
+    const overdue = !lastAutoBackupMs || (Date.now() - lastAutoBackupMs >= AUTO_BACKUP_INTERVAL_MS);
+    if (pendingPostSyncIds.size > 0 || appState.isDirty || overdue) {
+      runAutoBackupToFirestore({ manual: false, reason: 'startup-catchup' });
+    }
+  }, 15000);
+
+  if (!autoBackupGlobalListenersBound) {
+    autoBackupGlobalListenersBound = true;
+    window.addEventListener('online', () => {
+      if (firebaseAuth && firebaseAuth.currentUser) {
+        runAutoBackupToFirestore({ manual: false, reason: 'reconnected' });
+      }
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && firebaseAuth && firebaseAuth.currentUser) {
+        if (pendingPostSyncIds.size > 0 || appState.isDirty || (Date.now() - lastAutoBackupMs >= AUTO_BACKUP_INTERVAL_MS)) {
+          runAutoBackupToFirestore({ manual: false, reason: 'tab-visible-catchup' });
+        }
+      }
+    });
+  }
+}
+
+function stopAutoBackupLoop() {
+  if (autoBackupIntervalId) {
+    clearInterval(autoBackupIntervalId);
+    autoBackupIntervalId = null;
+  }
+  if (autoBackupCatchupTimerId) {
+    clearTimeout(autoBackupCatchupTimerId);
+    autoBackupCatchupTimerId = null;
+  }
+  if (elements.btnBackupStatus) {
+    elements.btnBackupStatus.style.display = 'none';
+  }
+}
+
 // ── Cloud Firestore Tracked Articles Sync ──────────────────────────────────────────────
 let trackedNewsRealtimeListener = null;
 
@@ -5617,6 +5854,7 @@ async function initAuth() {
         copyLibraryRealtimeListener();
         copyLibraryRealtimeListener = null;
       }
+      stopAutoBackupLoop();
     } else {
       // User is logged in, hide auth overlay and set status to connected
       elements.authOverlay.style.display = 'none';
@@ -5631,6 +5869,7 @@ async function initAuth() {
       setupRealtimeCalendarNotesSubscription();
       setupRealtimePostsSubscription();
       setupRealtimeCopyLibrarySubscription();
+      startAutoBackupLoop();
     }
   });
 }
