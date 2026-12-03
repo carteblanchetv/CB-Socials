@@ -502,9 +502,13 @@ function syncCopyVersionPlatformsFromCalendar() {
   renderStoriesHub();
 }
 
-// Track post IDs with local unsynced changes so a page refresh never wipes them
+// Track IDs with local unsynced changes so a refresh never wipes them & auto-backup only writes deltas
 const pendingPostSyncIds = new Set(loadStoredData('cbsocials_posts_pending_ids', []));
+const pendingStorySyncIds = new Set(loadStoredData('cbsocials_stories_pending_ids', []));
+const pendingCopySyncIds = new Set(loadStoredData('cbsocials_copy_pending_ids', []));
+const pendingNoteSyncDates = new Set(loadStoredData('cbsocials_notes_pending_dates', []));
 let postsSyncInFlight = 0;
+let firestoreQuotaBackoffUntil = 0;
 
 function persistPendingPostSyncIds() {
   try {
@@ -512,6 +516,30 @@ function persistPendingPostSyncIds() {
   } catch (e) {
     console.error('Error saving pending post sync IDs:', e);
   }
+}
+
+function persistPendingExtraSyncIds() {
+  try {
+    localStorage.setItem('cbsocials_stories_pending_ids', JSON.stringify(Array.from(pendingStorySyncIds)));
+    localStorage.setItem('cbsocials_copy_pending_ids', JSON.stringify(Array.from(pendingCopySyncIds)));
+    localStorage.setItem('cbsocials_notes_pending_dates', JSON.stringify(Array.from(pendingNoteSyncDates)));
+  } catch (e) {
+    console.error('Error saving pending extra sync IDs:', e);
+  }
+}
+
+function isFirestoreQuotaError(err) {
+  if (!err) return false;
+  const code = String(err.code || '').toLowerCase();
+  const msg = String(err.message || '').toLowerCase();
+  return code === 'resource-exhausted' || msg.includes('quota exceeded') || msg.includes('resource-exhausted');
+}
+
+function withPromiseTimeout(promise, ms = 20000) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error('Firestore sync timed out (likely offline or quota backoff)')), ms))
+  ]);
 }
 
 // Save state to LocalStorage and Firestore
@@ -522,22 +550,18 @@ function saveState(postIds = null) {
     console.error('Error saving cbsocials_posts to localStorage:', e);
   }
 
-  let idsToSync = null;
+  let idsToSync = [];
   if (postIds !== null) {
     const list = Array.isArray(postIds) ? postIds : [postIds];
     idsToSync = list.filter(Boolean);
     idsToSync.forEach(pid => pendingPostSyncIds.add(pid));
     persistPendingPostSyncIds();
-  } else {
-    // Only mark all posts if explicitly requested without specific IDs
-    appState.posts.forEach(p => {
-      if (p && p.id) pendingPostSyncIds.add(p.id);
-    });
-    persistPendingPostSyncIds();
   }
 
-  // Trigger cloud sync immediately (don't let UI/story sync errors block saving)
-  savePostsToCloud(idsToSync);
+  // Trigger cloud sync only for changed/pending posts (never rewrite all 1000+ unchanged posts)
+  if (idsToSync.length > 0 || pendingPostSyncIds.size > 0) {
+    savePostsToCloud(idsToSync.length > 0 ? idsToSync : Array.from(pendingPostSyncIds));
+  }
 
   try {
     updateStats();
@@ -3687,19 +3711,23 @@ function renderCopyLibrary() {
       const item = appState.copyLibrary.find(c => c.id === btn.dataset.id);
       if (!item) return;
       const newPost = {
-        id: `post-${Date.now()}`,
+        id: `post-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         title: item.title,
         text: item.text,
         platforms: item.platforms && item.platforms.length > 0 ? item.platforms : ['twitter'],
         scheduledDate: new Date().toISOString().split('T')[0],
         scheduledTime: '12:00',
-        status: 'Draft'
+        status: 'Draft',
+        postType: '',
+        assetNote: '',
+        updatedAt: new Date().toISOString()
       };
       appState.posts.unshift(newPost);
       appState.selectedPreviewPostId = newPost.id;
-      saveState();
+      saveState([newPost.id]);
       renderDrafts();
       renderFeedSimulator();
+      renderHolidayPlanner();
       showToast(`"${item.title}" pushed to drafts!`);
     });
   });
@@ -4226,6 +4254,10 @@ async function savePostsToCloud(postIds = null) {
   if (!firebaseAuth || !firestoreDb) return;
   const user = firebaseAuth.currentUser;
   if (!user) return;
+  if (Date.now() < firestoreQuotaBackoffUntil) {
+    updateBackupStatusUi('quota');
+    return;
+  }
 
   let postsToSave = [];
   if (postIds !== null) {
@@ -4234,7 +4266,8 @@ async function savePostsToCloud(postIds = null) {
   } else if (pendingPostSyncIds.size > 0) {
     postsToSave = (appState.posts || []).filter(p => p && p.id && pendingPostSyncIds.has(p.id));
   } else {
-    postsToSave = (appState.posts || []).filter(p => p && p.id);
+    // Nothing pending — do 0 writes to protect Firestore quota
+    return;
   }
 
   // Filter out any invalid Firestore document IDs (cannot be empty or contain '/')
@@ -4268,17 +4301,27 @@ async function savePostsToCloud(postIds = null) {
         }, { merge: true });
       });
 
-      await batch.commit();
+      await withPromiseTimeout(batch.commit(), 20000);
 
       // Mark committed IDs as synced
       chunk.forEach(p => pendingPostSyncIds.delete(p.id));
       persistPendingPostSyncIds();
     }
 
+    lastAutoBackupMs = Date.now();
+    localStorage.setItem('cbsocials_last_auto_backup_ms', String(lastAutoBackupMs));
+    updateBackupStatusUi('ok');
     console.log(`Synced ${postsToSave.length} post(s) to Firebase Firestore successfully.`);
   } catch (err) {
     console.error('Failed to save posts to Firebase:', err);
-    showToast('Saved locally — cloud sync will retry automatically.');
+    if (isFirestoreQuotaError(err)) {
+      firestoreQuotaBackoffUntil = Date.now() + 15 * 60 * 1000;
+      updateBackupStatusUi('quota');
+      showToast('Firestore daily quota reached — saved locally & will sync once quota resets.');
+    } else {
+      updateBackupStatusUi('error', `${pendingPostSyncIds.size} pending`);
+      showToast('Saved locally — cloud sync will retry automatically.');
+    }
   } finally {
     postsSyncInFlight = Math.max(0, postsSyncInFlight - 1);
   }
@@ -4319,20 +4362,25 @@ function updateBackupStatusUi(state, customText = '') {
   if (state === 'running') {
     elements.btnBackupStatus.classList.add('is-backing-up');
     elements.backupStatusText.textContent = 'Backing up...';
-    elements.btnBackupStatus.title = 'Backing up all posts, stories, copy library & notes to Firestore...';
+    elements.btnBackupStatus.title = 'Backing up pending changes to Firestore...';
   } else if (state === 'ok') {
     elements.btnBackupStatus.classList.add('backup-ok');
     const clock = formatBackupClock(lastAutoBackupMs);
-    elements.backupStatusText.textContent = clock ? `Backed up ${clock}` : 'Auto-backup 5m';
-    elements.btnBackupStatus.title = `Last Firestore backup at ${clock || 'just now'} (runs automatically every 5 min). Click to back up now.`;
+    elements.backupStatusText.textContent = clock ? `Synced ${clock}` : 'Auto-backup 5m';
+    elements.btnBackupStatus.title = `All content synced to Firestore (${clock || 'up to date'}). Checks for unsynced changes every 5 min (delta-only to preserve quota). Click to check/sync now.`;
+  } else if (state === 'quota') {
+    elements.btnBackupStatus.classList.add('backup-error');
+    const pendingTotal = pendingPostSyncIds.size + pendingStorySyncIds.size + pendingCopySyncIds.size + pendingNoteSyncDates.size;
+    elements.backupStatusText.textContent = pendingTotal > 0 ? `Quota limit (${pendingTotal} local)` : 'Quota limit';
+    elements.btnBackupStatus.title = 'Firestore daily write quota exceeded. Your changes are safely stored locally and will auto-sync once Firestore quota resets (or after upgrading Firebase plan).';
   } else if (state === 'error') {
     elements.btnBackupStatus.classList.add('backup-error');
     elements.backupStatusText.textContent = customText || 'Backup retrying';
-    elements.btnBackupStatus.title = 'Last automatic backup failed — saved locally and will retry automatically. Click to retry now.';
+    elements.btnBackupStatus.title = 'Last sync failed — saved locally and will retry every 5 minutes. Click to retry now.';
   } else {
     const clock = formatBackupClock(lastAutoBackupMs);
-    elements.backupStatusText.textContent = clock ? `Backed up ${clock}` : 'Auto-backup 5m';
-    elements.btnBackupStatus.title = 'Automatically backs up all content to Firestore every 5 minutes. Click to back up now.';
+    elements.backupStatusText.textContent = clock ? `Synced ${clock}` : 'Auto-backup 5m';
+    elements.btnBackupStatus.title = 'Checks & backs up unsynced changes to Firestore every 5 minutes (quota-safe delta sync). Click to sync now.';
   }
 }
 
@@ -4347,7 +4395,7 @@ async function commitChunkedFirestoreWrites(collectionName, items, mapItemFn, ch
       const docRef = firestoreDb.collection(collectionName).doc(item.id);
       batch.set(docRef, mapItemFn(item), { merge: true });
     });
-    await batch.commit();
+    await withPromiseTimeout(batch.commit(), 20000);
     written += chunk.length;
   }
 
@@ -4362,7 +4410,30 @@ async function runAutoBackupToFirestore({ manual = false, reason = 'interval-5m'
     if (manual) showToast('Offline — content is saved locally and will back up when reconnected.');
     return false;
   }
+  if (!manual && Date.now() < firestoreQuotaBackoffUntil) {
+    updateBackupStatusUi('quota');
+    return false;
+  }
   if (isAutoBackupRunning) return false;
+
+  // Delta-only: collect ONLY unsynced / pending documents so we never burn Firestore daily write quota!
+  const dirtyPosts = (appState.posts || []).filter(p => p && p.id && pendingPostSyncIds.has(p.id));
+  const dirtyStories = (appState.stories || []).filter(s => s && s.id && (pendingStorySyncIds.has(s.id) || (appState.isDirty && pendingStorySyncIds.size === 0)));
+  const dirtyCopy = (appState.copyLibrary || []).filter(c => c && c.id && pendingCopySyncIds.has(c.id));
+  const dirtyNotes = (appState.calendarNotes || []).filter(n => n && n.date && pendingNoteSyncDates.has(n.date));
+  const totalDirty = dirtyPosts.length + dirtyStories.length + dirtyCopy.length + dirtyNotes.length;
+
+  // If nothing is pending, perform ZERO Firestore writes!
+  if (totalDirty === 0) {
+    lastAutoBackupMs = Date.now();
+    localStorage.setItem('cbsocials_last_auto_backup_ms', String(lastAutoBackupMs));
+    updateBackupStatusUi('ok');
+    console.log(`[Auto-Backup] (${reason}) Everything already synced to Firestore (0 writes needed).`);
+    if (manual) {
+      showToast('All content is already synced to Firestore!');
+    }
+    return true;
+  }
 
   isAutoBackupRunning = true;
   postsSyncInFlight++;
@@ -4371,10 +4442,10 @@ async function runAutoBackupToFirestore({ manual = false, reason = 'interval-5m'
   try {
     const nowIso = new Date().toISOString();
 
-    // 1. Back up all scheduled / planner posts (including Gallery / Promo / Live & asset notes)
+    // 1. Back up ONLY dirty/pending posts
     const postsCount = await commitChunkedFirestoreWrites(
       'cbsocials_posts',
-      appState.posts,
+      dirtyPosts,
       (p) => ({
         id: p.id,
         storyId: p.storyId || null,
@@ -4391,13 +4462,13 @@ async function runAutoBackupToFirestore({ manual = false, reason = 'interval-5m'
         userId: user.uid
       })
     );
-    pendingPostSyncIds.clear();
+    dirtyPosts.forEach(p => pendingPostSyncIds.delete(p.id));
     persistPendingPostSyncIds();
 
-    // 2. Back up all stories
+    // 2. Back up ONLY dirty stories
     const storiesCount = await commitChunkedFirestoreWrites(
       'stories',
-      appState.stories,
+      dirtyStories,
       (s) => ({
         id: s.id,
         txDate: s.txDate ? normalizeDateString(s.txDate) : 'TBC',
@@ -4408,13 +4479,14 @@ async function runAutoBackupToFirestore({ manual = false, reason = 'interval-5m'
         userId: user.uid
       })
     );
+    dirtyStories.forEach(s => pendingStorySyncIds.delete(s.id));
     appState.isDirty = false;
     localStorage.removeItem('cbsocials_stories_dirty');
 
-    // 3. Back up copy library
+    // 3. Back up ONLY dirty copy library items
     const copyCount = await commitChunkedFirestoreWrites(
       'copy_library',
-      appState.copyLibrary,
+      dirtyCopy,
       (c) => ({
         id: c.id,
         title: c.title || '',
@@ -4425,9 +4497,10 @@ async function runAutoBackupToFirestore({ manual = false, reason = 'interval-5m'
         userId: user.uid
       })
     );
+    dirtyCopy.forEach(c => pendingCopySyncIds.delete(c.id));
 
-    // 4. Back up calendar notes (doc ID is the date string)
-    const validNotes = (appState.calendarNotes || []).filter(n => n && typeof n.date === 'string' && n.date.trim() !== '' && !n.date.includes('/'));
+    // 4. Back up ONLY dirty calendar notes
+    const validNotes = dirtyNotes.filter(n => typeof n.date === 'string' && n.date.trim() !== '' && !n.date.includes('/'));
     for (let i = 0; i < validNotes.length; i += 200) {
       const chunk = validNotes.slice(i, i + 200);
       const batch = firestoreDb.batch();
@@ -4440,34 +4513,49 @@ async function runAutoBackupToFirestore({ manual = false, reason = 'interval-5m'
           userId: user.uid
         }, { merge: true });
       });
-      await batch.commit();
+      await withPromiseTimeout(batch.commit(), 20000);
     }
+    validNotes.forEach(n => pendingNoteSyncDates.delete(n.date));
+    persistPendingExtraSyncIds();
 
-    // 5. Record backup metadata in the allowed settings collection
-    await firestoreDb.collection('settings').doc('auto_backup_meta').set({
-      lastBackupAt: nowIso,
-      reason,
-      postCount: postsCount,
-      storyCount: storiesCount,
-      copyCount,
-      notesCount: validNotes.length,
-      backedUpBy: user.email || user.uid
-    }, { merge: true });
+    // 5. Update backup metadata (1 write)
+    await withPromiseTimeout(
+      firestoreDb.collection('settings').doc('auto_backup_meta').set({
+        lastBackupAt: nowIso,
+        reason,
+        syncedPosts: postsCount,
+        syncedStories: storiesCount,
+        syncedCopy: copyCount,
+        syncedNotes: validNotes.length,
+        totalPosts: (appState.posts || []).length,
+        backedUpBy: user.email || user.uid
+      }, { merge: true }),
+      20000
+    );
 
+    firestoreQuotaBackoffUntil = 0;
     lastAutoBackupMs = Date.now();
     localStorage.setItem('cbsocials_last_auto_backup_ms', String(lastAutoBackupMs));
     updateBackupStatusUi('ok');
-    console.log(`[Auto-Backup] Completed (${reason}) — ${postsCount} posts, ${storiesCount} stories, ${copyCount} copy items, ${validNotes.length} notes backed up to Firestore.`);
+    console.log(`[Auto-Backup] Completed delta sync (${reason}) — ${postsCount} posts, ${storiesCount} stories, ${copyCount} copy items, ${validNotes.length} notes written.`);
 
     if (manual) {
-      showToast(`All content backed up to Firestore (${postsCount} posts)!`);
+      showToast(`Backed up ${totalDirty} unsynced item(s) to Firestore!`);
     }
     return true;
   } catch (err) {
     console.error('[Auto-Backup] Firestore backup failed:', err);
-    updateBackupStatusUi('error');
-    if (manual) {
-      showToast('Backup error — content remains saved locally and will retry.');
+    if (isFirestoreQuotaError(err)) {
+      firestoreQuotaBackoffUntil = Date.now() + 15 * 60 * 1000;
+      updateBackupStatusUi('quota');
+      if (manual) {
+        showToast('Firestore daily quota exceeded — changes are safely stored locally until quota resets.');
+      }
+    } else {
+      updateBackupStatusUi('error', `${pendingPostSyncIds.size} pending`);
+      if (manual) {
+        showToast('Sync timed out or failed — changes stay saved locally and will retry.');
+      }
     }
     return false;
   } finally {
