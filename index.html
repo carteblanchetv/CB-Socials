@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;550;600;700&family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=4.71">
+  <link rel="stylesheet" href="style.css?v=4.80">
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="assets/CB%20Logo%20SMALL.png">
   <!-- Mammoth.js for client-side DOCX Word file parsing -->
@@ -62,6 +62,10 @@
         <button id="nav-btn-calendar" class="nav-tab active" data-tab="calendar">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
           Calendar Workspace
+        </button>
+        <button id="nav-btn-holiday-planner" class="nav-tab" data-tab="holiday-planner">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+          Dec / Jan Planner
         </button>
         <button id="nav-btn-news" class="nav-tab" data-tab="news">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><path d="M16 8h2v8h-2zM6 8h6v3H6zm0 5h6v3H6z"/></svg>
@@ -364,6 +368,81 @@
         </div>
       </section>
     </main>
+
+    <!-- Dec / Jan Content Planner Workspace (Toggled off by default) -->
+    <main class="holiday-planner-workspace" id="holiday-planner-workspace" style="display: none;">
+      <!-- Top Control & Platform Switcher Panel -->
+      <section class="grid-panel hp-header-panel">
+        <div class="hp-top-row">
+          <div class="hp-title-block">
+            <div class="hp-title-line">
+              <h2 class="panel-title">Dec / Jan Content Planner</h2>
+              <div class="hp-season-switcher">
+                <button class="btn btn-icon btn-sm" id="hp-season-prev" title="Previous Dec/Jan Season">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
+                </button>
+                <span class="hp-season-label" id="hp-season-label">Dec 2026 – Jan 2027</span>
+                <button class="btn btn-icon btn-sm" id="hp-season-next" title="Next Dec/Jan Season">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+                </button>
+              </div>
+            </div>
+            <p class="panel-subtitle">Plan December &amp; January in one place — inspect each platform's weekly schedule &amp; visual look</p>
+          </div>
+
+          <div class="hp-top-actions">
+            <div class="hp-type-summary" id="hp-type-summary">
+              <!-- Dynamically rendered counts for Total, Gallery, Promo, Live -->
+            </div>
+            <div class="hp-view-switcher" role="tablist" aria-label="Planner View Mode">
+              <button class="hp-view-btn active" id="hp-view-timeline" data-hp-view="timeline">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="10" x2="9" y2="22"/></svg>
+                All Dec–Jan Weeks
+              </button>
+              <button class="hp-view-btn" id="hp-view-preview" data-hp-view="preview">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+                Weekly Platform Look
+              </button>
+            </div>
+            <button class="btn btn-primary btn-sm" id="hp-btn-schedule-post">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              Schedule Post
+            </button>
+          </div>
+        </div>
+
+        <!-- Dedicated Platform Schedule Tabs -->
+        <div class="hp-platform-bar">
+          <div class="hp-platform-tabs" id="hp-platform-tabs">
+            <!-- Populated dynamically with platform icons and Dec/Jan post counts -->
+          </div>
+          <div class="hp-filters-right">
+            <div class="hp-type-filter-group" id="hp-type-filter-group">
+              <button class="hp-type-filter-btn active" data-type-filter="all">All Types</button>
+              <button class="hp-type-filter-btn type-gallery" data-type-filter="Gallery">Gallery</button>
+              <button class="hp-type-filter-btn type-promo" data-type-filter="Promo">Promo</button>
+              <button class="hp-type-filter-btn type-live" data-type-filter="Live">Live</button>
+              <button class="hp-type-filter-btn type-untyped" data-type-filter="untyped">Untyped</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Month & Week Quick Navigation Strip -->
+        <div class="hp-week-strip" id="hp-week-strip">
+          <!-- Populated dynamically with All / Dec / Jan + Week 1..9 buttons -->
+        </div>
+      </section>
+
+      <!-- Mode 1: Unified Dec & Jan Week-by-Week Schedule per Platform -->
+      <section class="hp-timeline-container" id="hp-timeline-container">
+        <!-- Populated dynamically with December & January week sections -->
+      </section>
+
+      <!-- Mode 2: Weekly Visual Platform Look + Day Breakdown -->
+      <section class="hp-preview-container" id="hp-preview-container" style="display: none;">
+        <!-- Populated dynamically with realistic platform preview for selected week -->
+      </section>
+    </main>
   </div>
 
   <!-- Modal overlay: Create / Edit post -->
@@ -439,6 +518,16 @@
               <option value="Scheduled">Scheduled</option>
               <option value="Published">Published</option>
             </select>
+          </div>
+          <div class="form-group half-width">
+            <label>Post Type</label>
+            <input type="hidden" id="form-post-type" value="">
+            <div class="post-type-selector" id="form-post-type-selector">
+              <button type="button" class="post-type-option active" data-type="">None</button>
+              <button type="button" class="post-type-option type-gallery" data-type="Gallery">Gallery</button>
+              <button type="button" class="post-type-option type-promo" data-type="Promo">Promo</button>
+              <button type="button" class="post-type-option type-live" data-type="Live">Live</button>
+            </div>
           </div>
         </div>
 
@@ -1091,6 +1180,6 @@
     <span class="toast-message">Copied to clipboard!</span>
   </div>
 
-  <script src="app.js?v=4.82"></script>
+  <script src="app.js?v=4.90"></script>
 </body>
 </html>
