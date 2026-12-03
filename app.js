@@ -6493,9 +6493,10 @@ function renderMatrixSlotHtml(post, platKey) {
   const isPublished = post.status === 'Published';
   const timeLabel = post.scheduledTime || 'ASAP';
   const detailText = post.assetNote ? `- ${post.assetNote}` : (post.text ? `- ${post.text}` : '');
+  const typeCls = post.postType && POST_TYPES_CONFIG[post.postType] ? POST_TYPES_CONFIG[post.postType].cssClass : 'type-untyped';
 
   return `
-    <div class="hp-matrix-slot" data-post-id="${post.id}" data-source-platform="${platKey}" draggable="true">
+    <div class="hp-matrix-slot ${typeCls}" data-post-id="${post.id}" data-source-platform="${platKey}" draggable="true">
       <div class="hp-slot-time-bar">
         <span class="hp-slot-time-left">
           <span class="hp-status-dot status-${statusLower}" title="${escapeHtml(post.status || 'Draft')}"></span>

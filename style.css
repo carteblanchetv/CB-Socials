@@ -4538,23 +4538,28 @@ textarea {
   opacity: 0.45;
 }
 
-/* Soft Warm Amber/Cream Time Header Bar (easy on the eyes in dark & light mode) */
+/* Content-Type Colour-Coded Time Header Bars & Slot Tints
+   - Untyped: Soft Neutral Slate
+   - Gallery: Soft Purple
+   - Promo:   Soft Warm Amber / Gold
+   - Live:    Soft Crimson Red
+*/
 .hp-slot-time-bar {
-  background: rgba(234, 179, 8, 0.16);
-  color: #fde68a;
+  background: rgba(148, 163, 184, 0.14);
+  color: #cbd5e1;
   padding: 0.28rem 0.5rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.3rem;
-  border-bottom: 1px solid rgba(234, 179, 8, 0.2);
-  border-left: 2.5px solid rgba(250, 204, 21, 0.55);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+  border-left: 3px solid rgba(148, 163, 184, 0.45);
 }
 [data-theme="light"] .hp-slot-time-bar {
-  background: #fef3c7;
-  color: #92400e;
-  border-bottom-color: rgba(217, 119, 6, 0.22);
-  border-left-color: #d97706;
+  background: #f1f5f9;
+  color: #334155;
+  border-bottom-color: rgba(100, 116, 139, 0.18);
+  border-left-color: #94a3b8;
 }
 .hp-slot-time-left {
   display: inline-flex;
@@ -4564,11 +4569,75 @@ textarea {
   font-size: 0.76rem;
   font-weight: 700;
   letter-spacing: 0.02em;
+  color: inherit;
+}
+
+/* Gallery -> Soft Purple */
+.hp-matrix-slot.type-gallery {
+  background: rgba(168, 85, 247, 0.055);
+  box-shadow: inset 3px 0 0 rgba(192, 132, 252, 0.55);
+}
+.hp-matrix-slot.type-gallery .hp-slot-time-bar {
+  background: rgba(168, 85, 247, 0.24);
+  color: #e9d5ff;
+  border-bottom-color: rgba(168, 85, 247, 0.3);
+  border-left-color: rgba(192, 132, 252, 0.85);
+}
+[data-theme="light"] .hp-matrix-slot.type-gallery {
+  background: #faf5ff;
+  box-shadow: inset 3px 0 0 #a855f7;
+}
+[data-theme="light"] .hp-matrix-slot.type-gallery .hp-slot-time-bar {
+  background: #f3e8ff;
+  color: #6b21a8;
+  border-bottom-color: rgba(147, 51, 234, 0.22);
+  border-left-color: #9333ea;
+}
+
+/* Promo -> Soft Warm Amber / Gold */
+.hp-matrix-slot.type-promo {
+  background: rgba(234, 179, 8, 0.05);
+  box-shadow: inset 3px 0 0 rgba(250, 204, 21, 0.5);
+}
+.hp-matrix-slot.type-promo .hp-slot-time-bar {
+  background: rgba(234, 179, 8, 0.2);
   color: #fde68a;
+  border-bottom-color: rgba(234, 179, 8, 0.26);
+  border-left-color: rgba(250, 204, 21, 0.78);
 }
-[data-theme="light"] .hp-slot-time-left {
+[data-theme="light"] .hp-matrix-slot.type-promo {
+  background: #fffbeb;
+  box-shadow: inset 3px 0 0 #d97706;
+}
+[data-theme="light"] .hp-matrix-slot.type-promo .hp-slot-time-bar {
+  background: #fef3c7;
   color: #92400e;
+  border-bottom-color: rgba(217, 119, 6, 0.22);
+  border-left-color: #d97706;
 }
+
+/* Live -> Soft Crimson Red */
+.hp-matrix-slot.type-live {
+  background: rgba(239, 68, 68, 0.06);
+  box-shadow: inset 3px 0 0 rgba(248, 113, 113, 0.6);
+}
+.hp-matrix-slot.type-live .hp-slot-time-bar {
+  background: rgba(239, 68, 68, 0.24);
+  color: #fecaca;
+  border-bottom-color: rgba(239, 68, 68, 0.32);
+  border-left-color: rgba(248, 113, 113, 0.88);
+}
+[data-theme="light"] .hp-matrix-slot.type-live {
+  background: #fef2f2;
+  box-shadow: inset 3px 0 0 #dc2626;
+}
+[data-theme="light"] .hp-matrix-slot.type-live .hp-slot-time-bar {
+  background: #fee2e2;
+  color: #991b1b;
+  border-bottom-color: rgba(220, 38, 38, 0.22);
+  border-left-color: #dc2626;
+}
+
 .hp-slot-time-right {
   display: inline-flex;
   align-items: center;
@@ -4579,19 +4648,19 @@ textarea {
   padding: 0.08rem 0.36rem;
 }
 .hp-slot-time-bar .post-type-badge.type-gallery {
-  background: rgba(168, 85, 247, 0.22);
-  color: #d8b4fe;
-  border-color: rgba(168, 85, 247, 0.45);
+  background: rgba(168, 85, 247, 0.28);
+  color: #f3e8ff;
+  border-color: rgba(192, 132, 252, 0.55);
 }
 .hp-slot-time-bar .post-type-badge.type-promo {
-  background: rgba(245, 158, 11, 0.22);
-  color: #fde68a;
-  border-color: rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.26);
+  color: #fef3c7;
+  border-color: rgba(251, 191, 36, 0.5);
 }
 .hp-slot-time-bar .post-type-badge.type-live {
-  background: rgba(239, 68, 68, 0.24);
-  color: #fca5a5;
-  border-color: rgba(239, 68, 68, 0.5);
+  background: rgba(239, 68, 68, 0.28);
+  color: #fee2e2;
+  border-color: rgba(248, 113, 113, 0.55);
 }
 .hp-slot-time-bar .post-type-badge.type-live::before {
   background: #f87171;
@@ -4599,7 +4668,7 @@ textarea {
 }
 [data-theme="light"] .hp-slot-time-bar .post-type-badge.type-gallery {
   background: rgba(147, 51, 234, 0.14);
-  color: #7e22ce;
+  color: #6b21a8;
   border-color: rgba(147, 51, 234, 0.35);
 }
 [data-theme="light"] .hp-slot-time-bar .post-type-badge.type-promo {
@@ -4609,20 +4678,20 @@ textarea {
 }
 [data-theme="light"] .hp-slot-time-bar .post-type-badge.type-live {
   background: rgba(220, 38, 38, 0.14);
-  color: #b91c1c;
+  color: #991b1b;
   border-color: rgba(220, 38, 38, 0.35);
 }
 .hp-slot-time-bar .calendar-post-action-btn {
   background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.14);
-  color: #fde68a;
+  border-color: rgba(255, 255, 255, 0.16);
+  color: currentColor;
   opacity: 0;
   transition: opacity 0.15s ease, background 0.15s ease;
 }
 [data-theme="light"] .hp-slot-time-bar .calendar-post-action-btn {
-  background: rgba(146, 64, 14, 0.1);
-  border-color: rgba(146, 64, 14, 0.2);
-  color: #92400e;
+  background: rgba(15, 23, 42, 0.08);
+  border-color: rgba(15, 23, 42, 0.16);
+  color: currentColor;
 }
 .hp-matrix-slot:hover .hp-slot-time-bar .calendar-post-action-btn {
   opacity: 1;
@@ -4631,7 +4700,7 @@ textarea {
   background: rgba(255, 255, 255, 0.18);
 }
 [data-theme="light"] .hp-slot-time-bar .calendar-post-action-btn:hover {
-  background: rgba(146, 64, 14, 0.2);
+  background: rgba(15, 23, 42, 0.16);
 }
 
 /* Title & Format Note rows */
