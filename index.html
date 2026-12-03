@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;550;600;700&family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=4.81">
+  <link rel="stylesheet" href="style.css?v=4.82">
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="assets/CB%20Logo%20SMALL.png">
   <!-- Mammoth.js for client-side DOCX Word file parsing -->
@@ -415,8 +415,11 @@
             <input type="date" id="form-post-date" required>
           </div>
           <div class="form-group half-width">
-            <label for="form-post-time">Schedule Time</label>
-            <input type="time" id="form-post-time" required>
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <label for="form-post-time" style="margin-bottom:0;">Schedule Time</label>
+              <button type="button" class="hp-asap-toggle" id="btn-toggle-asap" title="Mark upload time as ASAP">ASAP</button>
+            </div>
+            <input type="time" id="form-post-time" required style="margin-top:0.35rem;">
             <div id="form-optimum-times-container" style="margin-top: 0.4rem; display: flex; flex-wrap: wrap; gap: 0.25rem; align-items: center;"></div>
           </div>
         </div>
@@ -440,6 +443,11 @@
               <button type="button" class="post-type-option type-live" data-type="Live">Live</button>
             </div>
           </div>
+        </div>
+
+        <div class="form-group">
+          <label for="form-post-asset-note">Format / Asset Note <span style="font-size:0.7rem; color:var(--text-muted);">(optional — e.g. TikTok with Date Strap, Landscape without Date Strap)</span></label>
+          <input type="text" id="form-post-asset-note" placeholder="e.g. TikTok with Date Strap">
         </div>
 
         <div class="form-group">
@@ -929,6 +937,6 @@
     <span class="toast-message">Copied to clipboard!</span>
   </div>
 
-  <script src="app.js?v=4.91"></script>
+  <script src="app.js?v=4.92"></script>
 </body>
 </html>

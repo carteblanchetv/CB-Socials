@@ -16,7 +16,7 @@ const POST_TYPES_CONFIG = {
   Live: { label: 'Live', cssClass: 'type-live', desc: 'Live broadcast / real-time stream' }
 };
 
-const HP_PLATFORM_ORDER = ['instagram', 'facebook', 'twitter', 'bluesky', 'tiktok', 'youtube'];
+const HP_PLATFORM_ORDER = ['facebook', 'twitter', 'youtube', 'tiktok', 'bluesky', 'instagram'];
 
 function getDefaultHolidaySeasonYear() {
   const now = new Date();
@@ -358,7 +358,7 @@ let appState = {
   activeOptimizerPlatform: 'instagram',
   // Dec / Jan Content Planner state
   hpSeasonYear: loadStoredData('cb_hp_season_year', getDefaultHolidaySeasonYear()),
-  hpPlatform: loadStoredData('cb_hp_platform', 'instagram'),
+  hpPlatform: loadStoredData('cb_hp_platform_v2', 'all'),
   hpViewMode: loadStoredData('cb_hp_view_mode', 'timeline'), // 'timeline' | 'preview'
   hpMonthFilter: 'all', // 'all' | 'dec' | 'jan'
   hpTypeFilter: 'all', // 'all' | 'Gallery' | 'Promo' | 'Live' | 'untyped'
@@ -680,9 +680,11 @@ const elements = {
   formPostTitle: document.getElementById('form-post-title'),
   formPostDate: document.getElementById('form-post-date'),
   formPostTime: document.getElementById('form-post-time'),
+  btnToggleAsap: document.getElementById('btn-toggle-asap'),
   formPostStatus: document.getElementById('form-post-status'),
   formPostType: document.getElementById('form-post-type'),
   formPostTypeSelector: document.getElementById('form-post-type-selector'),
+  formPostAssetNote: document.getElementById('form-post-asset-note'),
   formPostText: document.getElementById('form-post-text'),
   formCharCount: document.getElementById('form-char-count'),
   limitsWarnings: document.getElementById('limits-warnings'),
@@ -1436,12 +1438,33 @@ function openNewPostModal() {
   updateWarnings();
 }
 
-function openNewPostModalPrefilled({ date = null, time = '09:00', platform = null, postType = '', status = 'Scheduled' } = {}) {
+function setFormAsapMode(isAsap) {
+  if (elements.btnToggleAsap) {
+    elements.btnToggleAsap.classList.toggle('active', Boolean(isAsap));
+  }
+  if (elements.formPostTime) {
+    elements.formPostTime.disabled = Boolean(isAsap);
+    elements.formPostTime.required = !isAsap;
+    if (isAsap) {
+      elements.formPostTime.value = '';
+    } else if (!elements.formPostTime.value) {
+      elements.formPostTime.value = '09:00';
+    }
+  }
+}
+
+function openNewPostModalPrefilled({ date = null, time = '09:00', platform = null, postType = '', status = 'Scheduled', assetNote = '' } = {}) {
   resetPostForm();
   if (date) elements.formPostDate.value = date;
-  if (time) elements.formPostTime.value = time;
+  if (time === 'ASAP') {
+    setFormAsapMode(true);
+  } else if (time) {
+    setFormAsapMode(false);
+    elements.formPostTime.value = time;
+  }
   if (status) elements.formPostStatus.value = status;
   if (postType) setFormPostType(postType);
+  if (elements.formPostAssetNote) elements.formPostAssetNote.value = assetNote || '';
 
   if (platform && platform !== 'all') {
     document.querySelectorAll('input[name="form-platforms"]').forEach(cb => {
@@ -1449,7 +1472,7 @@ function openNewPostModalPrefilled({ date = null, time = '09:00', platform = nul
     });
   } else if (platform === 'all') {
     document.querySelectorAll('input[name="form-platforms"]').forEach(cb => {
-      cb.checked = cb.value === 'instagram';
+      cb.checked = ['facebook', 'twitter', 'youtube', 'tiktok', 'bluesky'].includes(cb.value);
     });
   }
 
@@ -1468,9 +1491,15 @@ function openEditPostModal(id) {
   elements.formPostId.value = post.id;
   elements.formPostTitle.value = post.title;
   elements.formPostDate.value = post.scheduledDate;
-  elements.formPostTime.value = post.scheduledTime;
+  if (post.scheduledTime === 'ASAP') {
+    setFormAsapMode(true);
+  } else {
+    setFormAsapMode(false);
+    elements.formPostTime.value = post.scheduledTime || '09:00';
+  }
   elements.formPostStatus.value = post.status;
   setFormPostType(post.postType || '');
+  if (elements.formPostAssetNote) elements.formPostAssetNote.value = post.assetNote || '';
   elements.formPostText.value = post.text;
 
   // Check boxes for platforms
@@ -1490,9 +1519,11 @@ function resetPostForm() {
   elements.formPostId.value = '';
   elements.formPostTitle.value = '';
   elements.formPostDate.value = new Date().toISOString().split('T')[0];
+  setFormAsapMode(false);
   elements.formPostTime.value = '12:00';
   elements.formPostStatus.value = 'Draft';
   setFormPostType('');
+  if (elements.formPostAssetNote) elements.formPostAssetNote.value = '';
   elements.formPostText.value = '';
   if (elements.btnModalDelete) elements.btnModalDelete.style.display = 'none';
   
@@ -1679,12 +1710,19 @@ function initEvents() {
   });
   elements.formPostDate.addEventListener('change', updateFormOptimumTimes);
 
-  // Post Type segmented selector inside Post Modal
+  // Post Type segmented selector & ASAP toggle inside Post Modal
   if (elements.formPostTypeSelector) {
     elements.formPostTypeSelector.querySelectorAll('.post-type-option').forEach(btn => {
       btn.addEventListener('click', () => {
         setFormPostType(btn.dataset.type || '');
       });
+    });
+  }
+
+  if (elements.btnToggleAsap) {
+    elements.btnToggleAsap.addEventListener('click', () => {
+      const nextState = !elements.btnToggleAsap.classList.contains('active');
+      setFormAsapMode(nextState);
     });
   }
 
@@ -1696,9 +1734,11 @@ function initEvents() {
     const title = elements.formPostTitle.value.trim();
     const text = elements.formPostText.value.trim();
     const date = elements.formPostDate.value;
-    const time = elements.formPostTime.value;
+    const isAsap = elements.btnToggleAsap && elements.btnToggleAsap.classList.contains('active');
+    const time = isAsap ? 'ASAP' : elements.formPostTime.value;
     const status = elements.formPostStatus.value;
     const postType = elements.formPostType ? elements.formPostType.value : '';
+    const assetNote = elements.formPostAssetNote ? elements.formPostAssetNote.value.trim() : '';
 
     const platforms = [];
     document.querySelectorAll('input[name="form-platforms"]:checked').forEach(cb => {
@@ -1710,17 +1750,19 @@ function initEvents() {
       return;
     }
 
-    // Check if the time slot for the specific platform has already been used
-    for (const plat of platforms) {
-      const existing = appState.posts.find(p => 
-        p.id !== id && 
-        p.scheduledDate === date && 
-        p.scheduledTime === time && 
-        (p.platforms || []).includes(plat)
-      );
-      if (existing) {
-        alert(`The time slot ${time} on ${date} for ${plat.toUpperCase()} has already been used by the post:\n"${existing.title}"`);
-        return;
+    // Check if the time slot for the specific platform has already been used (allow multiple ASAP posts)
+    if (time !== 'ASAP') {
+      for (const plat of platforms) {
+        const existing = appState.posts.find(p => 
+          p.id !== id && 
+          p.scheduledDate === date && 
+          p.scheduledTime === time && 
+          (p.platforms || []).includes(plat)
+        );
+        if (existing) {
+          alert(`The time slot ${time} on ${date} for ${plat.toUpperCase()} has already been used by the post:\n"${existing.title}"`);
+          return;
+        }
       }
     }
 
@@ -1731,7 +1773,7 @@ function initEvents() {
         const originalPost = appState.posts[index];
         appState.posts[index] = {
           ...originalPost,
-          title, text, platforms, scheduledDate: date, scheduledTime: time, status, postType
+          title, text, platforms, scheduledDate: date, scheduledTime: time, status, postType, assetNote
         };
         showToast('Draft updated successfully!');
 
@@ -1785,7 +1827,7 @@ function initEvents() {
       // Create new
       const newPost = {
         id: `post-${Date.now()}`,
-        title, text, platforms, scheduledDate: date, scheduledTime: time, status, postType
+        title, text, platforms, scheduledDate: date, scheduledTime: time, status, postType, assetNote
       };
       appState.posts.push(newPost);
       // Auto-preview new drafts
@@ -4045,6 +4087,7 @@ function setupRealtimePostsSubscription() {
           scheduledTime: data.scheduledTime || '',
           status: data.status || 'Draft',
           postType: data.postType || '',
+          assetNote: data.assetNote || '',
           updatedAt: data.updatedAt || new Date().toISOString()
         });
       });
@@ -4109,6 +4152,7 @@ async function savePostsToCloud() {
         scheduledTime: p.scheduledTime || '',
         status: p.status || 'Draft',
         postType: p.postType || '',
+        assetNote: p.assetNote || '',
         updatedAt: p.updatedAt || new Date().toISOString(),
         userId: user.uid
       });
@@ -5899,7 +5943,9 @@ function getDecJanWeeks(seasonYear) {
   const endSunday = new Date(seasonYear + 1, 0, 31 + (6 - jan31Dow));
 
   const monthShorts = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const monthFulls = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
   const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const fullDayNames = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
   const todayStr = formatLocalDateStr(new Date());
 
   const weeks = [];
@@ -5931,7 +5977,9 @@ function getDecJanWeeks(seasonYear) {
         month: m,
         dayNum,
         dayName: dayNames[i],
+        fullDayName: fullDayNames[i],
         monthShort: monthShorts[m],
+        monthFull: monthFulls[m],
         inSeason,
         isToday: dateStr === todayStr,
         holidayName: getHolidayNameForDate(m, dayNum)
@@ -5941,12 +5989,16 @@ function getDecJanWeeks(seasonYear) {
     const first = days[0];
     const last = days[6];
     let rangeLabel = '';
+    let scheduleTitleRange = '';
     if (first.year !== last.year) {
       rangeLabel = `${first.dayNum} ${first.monthShort} ${first.year} – ${last.dayNum} ${last.monthShort} ${last.year}`;
+      scheduleTitleRange = `${first.dayNum} ${first.monthFull} ${first.year} - ${last.dayNum} ${last.monthFull} ${last.year}`;
     } else if (first.month !== last.month) {
       rangeLabel = `${first.dayNum} ${first.monthShort} – ${last.dayNum} ${last.monthShort} ${last.year}`;
+      scheduleTitleRange = `${first.dayNum} ${first.monthFull} - ${last.dayNum} ${last.monthFull} ${last.year}`;
     } else {
       rangeLabel = `${first.dayNum} – ${last.dayNum} ${first.monthShort} ${first.year}`;
+      scheduleTitleRange = `${first.dayNum} - ${last.dayNum} ${first.monthFull} ${first.year}`;
     }
 
     // Group under January once the week starts in January (or has no Dec days)
@@ -5957,6 +6009,7 @@ function getDecJanWeeks(seasonYear) {
       weekNum: weekIndex + 1,
       days,
       rangeLabel,
+      scheduleTitleRange,
       hasDec,
       hasJan,
       isCrossover: hasDec && hasJan,
@@ -5978,6 +6031,14 @@ function isDateInDecJanSeason(dateStr, seasonYear) {
   return dateStr >= start && dateStr <= end;
 }
 
+function compareScheduledTimes(tA, tB) {
+  const a = tA || '';
+  const b = tB || '';
+  if (a === 'ASAP' && b !== 'ASAP') return -1;
+  if (b === 'ASAP' && a !== 'ASAP') return 1;
+  return a.localeCompare(b);
+}
+
 function getHolidayPlannerPosts(seasonYear, platform = 'all', typeFilter = 'all') {
   return (appState.posts || [])
     .filter(p => {
@@ -5993,7 +6054,7 @@ function getHolidayPlannerPosts(seasonYear, platform = 'all', typeFilter = 'all'
     .sort((a, b) => {
       const dateCmp = (a.scheduledDate || '').localeCompare(b.scheduledDate || '');
       if (dateCmp !== 0) return dateCmp;
-      return (a.scheduledTime || '').localeCompare(b.scheduledTime || '');
+      return compareScheduledTimes(a.scheduledTime, b.scheduledTime);
     });
 }
 
@@ -6010,31 +6071,49 @@ function setPostType(postId, newType) {
   showToast(nextType ? `Marked as ${nextType}` : 'Post type cleared');
 }
 
-function rescheduleHolidayPost(postId, targetDateStr) {
+function rescheduleHolidayPost(postId, targetDateStr, sourcePlatform = null, targetPlatform = null) {
   const post = appState.posts.find(p => p.id === postId);
-  if (!post || !targetDateStr || post.scheduledDate === targetDateStr) return;
+  if (!post || !targetDateStr) return;
 
-  // Check for platform/time slot collision on target date
-  for (const plat of (post.platforms || [])) {
-    const conflict = appState.posts.find(p =>
-      p.id !== post.id &&
-      p.scheduledDate === targetDateStr &&
-      p.scheduledTime === post.scheduledTime &&
-      (p.platforms || []).includes(plat)
-    );
-    if (conflict) {
-      showToast(`Slot ${post.scheduledTime} on ${targetDateStr} (${plat.toUpperCase()}) is already used by "${conflict.title}".`);
-      return;
+  const movingPlatform = targetPlatform && sourcePlatform && targetPlatform !== sourcePlatform;
+  if (post.scheduledDate === targetDateStr && !movingPlatform) return;
+
+  let nextPlatforms = [...(post.platforms || [])];
+  if (movingPlatform) {
+    nextPlatforms = nextPlatforms.filter(pl => pl !== sourcePlatform);
+    if (!nextPlatforms.includes(targetPlatform)) nextPlatforms.push(targetPlatform);
+  }
+
+  // Check for platform/time slot collision on target date (skip for ASAP)
+  if (post.scheduledTime && post.scheduledTime !== 'ASAP') {
+    for (const plat of nextPlatforms) {
+      const conflict = appState.posts.find(p =>
+        p.id !== post.id &&
+        p.scheduledDate === targetDateStr &&
+        p.scheduledTime === post.scheduledTime &&
+        (p.platforms || []).includes(plat)
+      );
+      if (conflict) {
+        showToast(`Slot ${post.scheduledTime} on ${targetDateStr} (${plat.toUpperCase()}) is already used by "${conflict.title}".`);
+        return;
+      }
     }
   }
 
   post.scheduledDate = targetDateStr;
+  if (movingPlatform) {
+    post.platforms = nextPlatforms;
+  }
   post.updatedAt = new Date().toISOString();
   saveState();
   renderHolidayPlanner();
   renderCalendar();
   renderDrafts();
-  showToast(`Rescheduled "${post.title}" to ${targetDateStr}`);
+  showToast(
+    movingPlatform
+      ? `Moved "${post.title}" to ${targetDateStr} (${(PLATFORMS_CONFIG[targetPlatform]?.name || targetPlatform)})`
+      : `Rescheduled "${post.title}" to ${targetDateStr}`
+  );
 }
 
 function getPlatformShortCode(plat) {
@@ -6146,10 +6225,14 @@ function renderHolidayPlanner() {
     });
   }
 
-  // Render platform tabs with counts across Dec–Jan
+  // Render platform tabs with counts across Dec–Jan (All Platforms first for full weekly matrix)
   if (elements.hpPlatformTabs) {
     const allSeasonPosts = getHolidayPlannerPosts(seasonYear, 'all', 'all');
     const platformTabsHtml = [
+      `<button class="hp-platform-tab ${appState.hpPlatform === 'all' ? 'active' : ''}" data-platform="all">
+        <span>All Platforms</span>
+        <span class="hp-plat-count">${allSeasonPosts.length}</span>
+      </button>`,
       ...HP_PLATFORM_ORDER.map(plat => {
         const cfg = PLATFORMS_CONFIG[plat];
         const count = allSeasonPosts.filter(p => (p.platforms || []).includes(plat)).length;
@@ -6161,18 +6244,14 @@ function renderHolidayPlanner() {
             <span class="hp-plat-count">${count}</span>
           </button>
         `;
-      }),
-      `<button class="hp-platform-tab ${appState.hpPlatform === 'all' ? 'active' : ''}" data-platform="all">
-        <span>All Platforms</span>
-        <span class="hp-plat-count">${allSeasonPosts.length}</span>
-      </button>`
+      })
     ].join('');
 
     elements.hpPlatformTabs.innerHTML = platformTabsHtml;
     elements.hpPlatformTabs.querySelectorAll('.hp-platform-tab').forEach(btn => {
       btn.addEventListener('click', () => {
         appState.hpPlatform = btn.dataset.platform;
-        localStorage.setItem('cb_hp_platform', JSON.stringify(appState.hpPlatform));
+        localStorage.setItem('cb_hp_platform_v2', JSON.stringify(appState.hpPlatform));
         renderHolidayPlanner();
       });
     });
@@ -6298,6 +6377,40 @@ function renderHolidayPostCardHtml(post, showPlatformBadges) {
   `;
 }
 
+function renderMatrixSlotHtml(post, platKey) {
+  const statusLower = (post.status || 'Draft').toLowerCase();
+  const isPublished = post.status === 'Published';
+  const timeLabel = post.scheduledTime || 'ASAP';
+  const detailText = post.assetNote ? `- ${post.assetNote}` : (post.text ? `- ${post.text}` : '');
+
+  return `
+    <div class="hp-matrix-slot" data-post-id="${post.id}" data-source-platform="${platKey}" draggable="true">
+      <div class="hp-slot-time-bar">
+        <span class="hp-slot-time-left">
+          <span class="hp-status-dot status-${statusLower}" title="${escapeHtml(post.status || 'Draft')}"></span>
+          <span>${escapeHtml(timeLabel)}</span>
+        </span>
+        <span class="hp-slot-time-right">
+          ${renderPostTypeBadgeHtml(post.postType)}
+          <button type="button" class="calendar-post-action-btn hp-btn-copy" data-id="${post.id}" title="Copy text">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:11px;height:11px;"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          </button>
+          <button type="button" class="calendar-post-action-btn hp-btn-publish ${isPublished ? 'published' : ''}" data-id="${post.id}" title="${isPublished ? 'Mark Scheduled' : 'Mark Published'}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="width:11px;height:11px;"><polyline points="20 6 9 17 4 12"/></svg>
+          </button>
+        </span>
+      </div>
+      <div class="hp-slot-title-row" title="${escapeHtml(post.title)}">${escapeHtml(post.title)}</div>
+      ${detailText ? `<div class="hp-slot-detail-row" title="${escapeHtml(post.assetNote || post.text)}">${escapeHtml(detailText)}</div>` : ''}
+      <div class="hp-slot-type-row" title="Mark post type">
+        <button type="button" class="hp-inline-type-btn type-gallery ${post.postType === 'Gallery' ? 'active' : ''}" data-post-id="${post.id}" data-set-type="Gallery">Gallery</button>
+        <button type="button" class="hp-inline-type-btn type-promo ${post.postType === 'Promo' ? 'active' : ''}" data-post-id="${post.id}" data-set-type="Promo">Promo</button>
+        <button type="button" class="hp-inline-type-btn type-live ${post.postType === 'Live' ? 'active' : ''}" data-post-id="${post.id}" data-set-type="Live">Live</button>
+      </div>
+    </div>
+  `;
+}
+
 function attachHolidayPostInteractions(container) {
   container.querySelectorAll('.hp-inline-type-btn').forEach(btn => {
     btn.addEventListener('click', (e) => {
@@ -6331,13 +6444,17 @@ function attachHolidayPostInteractions(container) {
     });
   });
 
-  container.querySelectorAll('.hp-post-card').forEach(card => {
-    card.addEventListener('click', () => {
+  container.querySelectorAll('.hp-post-card, .hp-matrix-slot').forEach(card => {
+    card.addEventListener('click', (e) => {
+      e.stopPropagation();
       openEditPostModal(card.dataset.postId);
     });
     card.addEventListener('dragstart', (e) => {
       card.classList.add('dragging');
       e.dataTransfer.setData('text/hp-post-id', card.dataset.postId);
+      if (card.dataset.sourcePlatform) {
+        e.dataTransfer.setData('text/hp-source-platform', card.dataset.sourcePlatform);
+      }
       e.dataTransfer.effectAllowed = 'move';
     });
     card.addEventListener('dragend', () => {
@@ -6355,10 +6472,24 @@ function renderHolidayPlannerTimeline(seasonYear, weeks, filteredPosts) {
     return true;
   });
 
+  const columns = appState.hpPlatform === 'all' ? HP_PLATFORM_ORDER : [appState.hpPlatform];
+  const isSinglePlatform = columns.length === 1;
   const decPosts = filteredPosts.filter(p => p.scheduledDate.startsWith(`${seasonYear}-12-`));
   const janPosts = filteredPosts.filter(p => p.scheduledDate.startsWith(`${seasonYear + 1}-01-`));
   const platLabel = appState.hpPlatform === 'all' ? 'All Platforms' : (PLATFORMS_CONFIG[appState.hpPlatform]?.name || appState.hpPlatform);
-  const showPlatBadges = appState.hpPlatform === 'all';
+
+  const columnHeadersHtml = columns.map(plat => {
+    const cfg = PLATFORMS_CONFIG[plat];
+    const displayName = plat === 'twitter' ? 'TWITTER (X)' : cfg.name.toUpperCase();
+    return `
+      <th data-col-platform="${plat}">
+        <div class="hp-matrix-th-inner">
+          ${cfg.icon}
+          <span>${displayName}</span>
+        </div>
+      </th>
+    `;
+  }).join('');
 
   let html = '';
   let renderedDecBanner = false;
@@ -6407,60 +6538,97 @@ function renderHolidayPlannerTimeline(seasonYear, weeks, filteredPosts) {
     const wp = wkPosts.filter(p => p.postType === 'Promo').length;
     const wl = wkPosts.filter(p => p.postType === 'Live').length;
 
-    const daysHtml = wk.days.map(day => {
-      const dayPosts = day.inSeason ? filteredPosts.filter(p => p.scheduledDate === day.dateStr) : [];
-      const dayClasses = [
-        'hp-day-cell',
+    const rowsHtml = wk.days.map(day => {
+      const rowClasses = [
+        'hp-matrix-row',
         !day.inSeason ? 'out-of-season' : '',
-        day.isToday ? 'is-today' : '',
-        day.holidayName ? 'is-holiday' : ''
+        day.isToday ? 'is-today' : ''
       ].filter(Boolean).join(' ');
 
-      const postsMarkup = dayPosts.length > 0
-        ? dayPosts.map(p => renderHolidayPostCardHtml(p, showPlatBadges)).join('')
-        : (day.inSeason ? `<div class="hp-empty-day-hint" data-quick-date="${day.dateStr}">+ Plan post</div>` : '');
+      const cellsHtml = columns.map(plat => {
+        const cellPosts = day.inSeason
+          ? filteredPosts.filter(p => p.scheduledDate === day.dateStr && (p.platforms || []).includes(plat))
+          : [];
 
-      return `
-        <div class="${dayClasses}" data-date="${day.dateStr}" data-in-season="${day.inSeason ? '1' : '0'}">
-          <div class="hp-day-header">
-            <div class="hp-day-label">
-              <span class="hp-day-name">${day.dayName}</span>
-              <span class="hp-day-date">${day.dayNum} ${day.monthShort}</span>
-              ${day.holidayName ? `<span class="hp-holiday-tag">${escapeHtml(day.holidayName)}</span>` : ''}
+        if (cellPosts.length === 0) {
+          return `
+            <td class="hp-matrix-cell is-empty"
+                data-date="${day.dateStr}"
+                data-platform="${plat}"
+                data-in-season="${day.inSeason ? '1' : '0'}"
+                ${day.inSeason ? `data-quick-date="${day.dateStr}" data-quick-platform="${plat}" title="Click to schedule ${PLATFORMS_CONFIG[plat]?.name || plat} post on ${day.dayNum} ${day.monthShort}"` : ''}>
+              <div class="hp-empty-dash-wrap">
+                <span class="hp-empty-dash">--</span>
+                ${day.inSeason ? `<span class="hp-empty-add-label">+ Add</span>` : ''}
+              </div>
+            </td>
+          `;
+        }
+
+        return `
+          <td class="hp-matrix-cell has-posts"
+              data-date="${day.dateStr}"
+              data-platform="${plat}"
+              data-in-season="${day.inSeason ? '1' : '0'}">
+            <div class="hp-matrix-slots-stack">
+              ${cellPosts.map(p => renderMatrixSlotHtml(p, plat)).join('')}
             </div>
             ${day.inSeason ? `
-              <button type="button" class="hp-day-add-btn" data-quick-date="${day.dateStr}" title="Schedule post on ${day.dayNum} ${day.monthShort}">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-              </button>
+              <button type="button" class="hp-cell-add-more" data-quick-date="${day.dateStr}" data-quick-platform="${plat}">+ Add upload</button>
             ` : ''}
-          </div>
-          <div class="hp-day-posts">${postsMarkup}</div>
-        </div>
+          </td>
+        `;
+      }).join('');
+
+      return `
+        <tr class="${rowClasses}">
+          <td class="hp-matrix-day-cell">
+            <div class="hp-matrix-day-name">${day.fullDayName}</div>
+            <div class="hp-matrix-day-date">${day.dayNum} ${day.monthShort} ${day.year}</div>
+            ${day.holidayName ? `<div class="hp-matrix-day-holiday">${escapeHtml(day.holidayName)}</div>` : ''}
+          </td>
+          ${cellsHtml}
+        </tr>
       `;
     }).join('');
 
     html += `
       <article class="hp-week-card ${wk.isCurrentWeek ? 'is-current-week' : ''}" id="hp-week-card-${wk.index}">
-        <div class="hp-week-header">
-          <div class="hp-week-title-wrap">
-            <span class="hp-week-num-tag">Week ${wk.weekNum}</span>
-            <span class="hp-week-range">${wk.rangeLabel}</span>
-            ${wk.isCurrentWeek ? `<span class="hp-week-badge-now">Current Week</span>` : ''}
-            ${wk.isCrossover ? `<span class="hp-stat-chip">Dec → Jan Crossover</span>` : ''}
-          </div>
-          <div class="hp-week-header-right">
-            <div class="hp-week-counts">
-              <span><strong>${wkPosts.length}</strong> scheduled</span>
-              ${wg ? `${renderPostTypeBadgeHtml('Gallery')} <span>${wg}</span>` : ''}
-              ${wp ? `${renderPostTypeBadgeHtml('Promo')} <span>${wp}</span>` : ''}
-              ${wl ? `${renderPostTypeBadgeHtml('Live')} <span>${wl}</span>` : ''}
+        <div class="hp-matrix-top-banner">
+          <div class="hp-matrix-headline">SOCIAL UPLOADS SCHEDULE [${wk.scheduleTitleRange}]</div>
+          <div class="hp-week-header">
+            <div class="hp-week-title-wrap">
+              <span class="hp-week-num-tag">Week ${wk.weekNum}</span>
+              ${wk.isCurrentWeek ? `<span class="hp-week-badge-now">Current Week</span>` : ''}
+              ${wk.isCrossover ? `<span class="hp-stat-chip">Dec → Jan Crossover</span>` : ''}
             </div>
-            <button type="button" class="btn btn-outline btn-sm hp-btn-open-week-preview" data-week-idx="${wk.index}" style="padding:0.32rem 0.68rem; font-size:0.72rem;">
-              See ${escapeHtml(platLabel)} Look →
-            </button>
+            <div class="hp-week-header-right">
+              <div class="hp-week-counts">
+                <span><strong>${wkPosts.length}</strong> scheduled</span>
+                ${wg ? `${renderPostTypeBadgeHtml('Gallery')} <span>${wg}</span>` : ''}
+                ${wp ? `${renderPostTypeBadgeHtml('Promo')} <span>${wp}</span>` : ''}
+                ${wl ? `${renderPostTypeBadgeHtml('Live')} <span>${wl}</span>` : ''}
+              </div>
+              <button type="button" class="btn btn-outline btn-sm hp-btn-open-week-preview" data-week-idx="${wk.index}" style="padding:0.32rem 0.68rem; font-size:0.72rem;">
+                See ${escapeHtml(platLabel)} Look →
+              </button>
+            </div>
           </div>
         </div>
-        <div class="hp-week-grid">${daysHtml}</div>
+
+        <div class="hp-matrix-scroll">
+          <table class="hp-matrix-table ${isSinglePlatform ? 'is-single-platform' : ''}">
+            <thead>
+              <tr>
+                <th class="hp-col-day">DAY</th>
+                ${columnHeadersHtml}
+              </tr>
+            </thead>
+            <tbody>
+              ${rowsHtml}
+            </tbody>
+          </table>
+        </div>
       </article>
     `;
   });
@@ -6477,22 +6645,22 @@ function renderHolidayPlannerTimeline(seasonYear, weeks, filteredPosts) {
     });
   });
 
-  // Bind quick-add day buttons & empty hints
+  // Bind quick-add on empty cells & "+ Add upload" buttons
   elements.hpTimelineContainer.querySelectorAll('[data-quick-date]').forEach(el => {
     el.addEventListener('click', (e) => {
       e.stopPropagation();
       const prefillType = ['Gallery', 'Promo', 'Live'].includes(appState.hpTypeFilter) ? appState.hpTypeFilter : '';
       openNewPostModalPrefilled({
         date: el.dataset.quickDate,
-        platform: appState.hpPlatform,
+        platform: el.dataset.quickPlatform || appState.hpPlatform,
         postType: prefillType,
         status: 'Scheduled'
       });
     });
   });
 
-  // Bind drag & drop onto day cells to reschedule posts
-  elements.hpTimelineContainer.querySelectorAll('.hp-day-cell[data-in-season="1"]').forEach(cell => {
+  // Bind drag & drop onto Day x Platform matrix cells to reschedule/move posts
+  elements.hpTimelineContainer.querySelectorAll('.hp-matrix-cell[data-in-season="1"]').forEach(cell => {
     cell.addEventListener('dragover', (e) => {
       e.preventDefault();
       e.dataTransfer.dropEffect = 'move';
@@ -6505,8 +6673,9 @@ function renderHolidayPlannerTimeline(seasonYear, weeks, filteredPosts) {
       e.preventDefault();
       cell.classList.remove('drag-over');
       const postId = e.dataTransfer.getData('text/hp-post-id');
+      const sourcePlat = e.dataTransfer.getData('text/hp-source-platform') || null;
       if (postId) {
-        rescheduleHolidayPost(postId, cell.dataset.date);
+        rescheduleHolidayPost(postId, cell.dataset.date, sourcePlat, cell.dataset.platform || null);
       }
     });
   });
