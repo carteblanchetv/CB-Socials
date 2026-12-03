@@ -502,20 +502,60 @@ function syncCopyVersionPlatformsFromCalendar() {
   renderStoriesHub();
 }
 
+// Track post IDs with local unsynced changes so a page refresh never wipes them
+const pendingPostSyncIds = new Set(loadStoredData('cbsocials_posts_pending_ids', []));
+let postsSyncInFlight = 0;
+
+function persistPendingPostSyncIds() {
+  try {
+    localStorage.setItem('cbsocials_posts_pending_ids', JSON.stringify(Array.from(pendingPostSyncIds)));
+  } catch (e) {
+    console.error('Error saving pending post sync IDs:', e);
+  }
+}
+
 // Save state to LocalStorage and Firestore
-function saveState() {
+function saveState(postIds = null) {
   try {
     localStorage.setItem('cbsocials_posts', JSON.stringify(appState.posts));
-    updateStats();
-    syncCopyVersionPlatformsFromCalendar();
-    savePostsToCloud();
   } catch (e) {
-    console.error('Error saving cbsocials_posts:', e);
+    console.error('Error saving cbsocials_posts to localStorage:', e);
+  }
+
+  let idsToSync = null;
+  if (postIds !== null) {
+    const list = Array.isArray(postIds) ? postIds : [postIds];
+    idsToSync = list.filter(Boolean);
+    idsToSync.forEach(pid => pendingPostSyncIds.add(pid));
+    persistPendingPostSyncIds();
+  } else {
+    // Only mark all posts if explicitly requested without specific IDs
+    appState.posts.forEach(p => {
+      if (p && p.id) pendingPostSyncIds.add(p.id);
+    });
+    persistPendingPostSyncIds();
+  }
+
+  // Trigger cloud sync immediately (don't let UI/story sync errors block saving)
+  savePostsToCloud(idsToSync);
+
+  try {
+    updateStats();
+  } catch (e) {
+    console.error('Error updating stats:', e);
+  }
+  try {
+    syncCopyVersionPlatformsFromCalendar();
+  } catch (e) {
+    console.error('Error syncing copy version platforms:', e);
   }
 }
 
 function deletePost(id) {
   const post = appState.posts.find(p => p.id === id);
+  pendingPostSyncIds.delete(id);
+  persistPendingPostSyncIds();
+
   if (post) {
     const storyId = post.storyId;
     const cvIdx = post.cvIdx;
@@ -525,7 +565,13 @@ function deletePost(id) {
     if (appState.selectedPreviewPostId === id) {
       appState.selectedPreviewPostId = null;
     }
-    saveState();
+    try {
+      localStorage.setItem('cbsocials_posts', JSON.stringify(appState.posts));
+      updateStats();
+      syncCopyVersionPlatformsFromCalendar();
+    } catch (e) {
+      console.error('Error updating local state after delete:', e);
+    }
     if (firestoreDb) {
       deletePostFromDb(id);
     }
@@ -1274,15 +1320,7 @@ function renderDrafts() {
   elements.draftsGrid.querySelectorAll('.btn-action-delete').forEach(btn => {
     btn.addEventListener('click', () => {
       if (confirm('Are you sure you want to delete this post draft?')) {
-        appState.posts = appState.posts.filter(p => p.id !== btn.dataset.id);
-        if (appState.selectedPreviewPostId === btn.dataset.id) {
-          appState.selectedPreviewPostId = null;
-        }
-        saveState();
-        renderDrafts();
-        renderCalendar();
-        renderFeedSimulator();
-        renderHolidayPlanner();
+        deletePost(btn.dataset.id);
       }
     });
   });
@@ -1766,6 +1804,9 @@ function initEvents() {
       }
     }
 
+    let savedPostId = id;
+    const nowIso = new Date().toISOString();
+
     if (id) {
       // Edit post
       const index = appState.posts.findIndex(p => p.id === id);
@@ -1773,7 +1814,8 @@ function initEvents() {
         const originalPost = appState.posts[index];
         appState.posts[index] = {
           ...originalPost,
-          title, text, platforms, scheduledDate: date, scheduledTime: time, status, postType, assetNote
+          title, text, platforms, scheduledDate: date, scheduledTime: time, status, postType, assetNote,
+          updatedAt: nowIso
         };
         showToast('Draft updated successfully!');
 
@@ -1826,16 +1868,18 @@ function initEvents() {
     } else {
       // Create new
       const newPost = {
-        id: `post-${Date.now()}`,
-        title, text, platforms, scheduledDate: date, scheduledTime: time, status, postType, assetNote
+        id: `post-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        title, text, platforms, scheduledDate: date, scheduledTime: time, status, postType, assetNote,
+        updatedAt: nowIso
       };
+      savedPostId = newPost.id;
       appState.posts.push(newPost);
       // Auto-preview new drafts
       appState.selectedPreviewPostId = newPost.id;
       showToast('New copy draft created!');
     }
 
-    saveState();
+    saveState(savedPostId ? [savedPostId] : null);
     elements.postModal.style.display = 'none';
     renderDrafts();
     renderCalendar();
@@ -2086,6 +2130,8 @@ function initEvents() {
       }
       
       // For each platform, create a separate post/draft item
+      const createdPostIds = [];
+      const pushNowIso = new Date().toISOString();
       selectedPlatforms.forEach(plat => {
         const dateVal = document.getElementById(`push-date-${plat}`).value;
         const timeVal = document.getElementById(`push-time-${plat}`).value;
@@ -2099,9 +2145,13 @@ function initEvents() {
           platforms: [plat],
           scheduledDate: dateVal,
           scheduledTime: timeVal,
-          status: 'Scheduled'
+          status: 'Scheduled',
+          postType: '',
+          assetNote: '',
+          updatedAt: pushNowIso
         };
         
+        createdPostIds.push(newPost.id);
         appState.posts.unshift(newPost);
       });
 
@@ -2129,7 +2179,7 @@ function initEvents() {
         }
       }
       
-      saveState();
+      saveState(createdPostIds);
       renderDrafts();
       renderFeedSimulator();
       renderCalendar();
@@ -3953,15 +4003,29 @@ function renderStoriesHub() {
       const platIdx = cv.platforms.indexOf(platform);
       if (platIdx !== -1) {
         // Toggle off: remove this platform from any scheduled posts on the calendar for this story and copy version
+        const modifiedIds = [];
+        const removedIds = [];
         appState.posts.forEach(p => {
-          if (p.storyId === storyId && p.cvIdx === cvIdx && p.platforms) {
+          if (p.storyId === storyId && p.cvIdx === cvIdx && p.platforms && p.platforms.includes(platform)) {
             p.platforms = p.platforms.filter(plat => plat !== platform);
+            p.updatedAt = new Date().toISOString();
+            if (p.platforms.length === 0) {
+              removedIds.push(p.id);
+            } else {
+              modifiedIds.push(p.id);
+            }
           }
         });
         // Remove empty posts (posts with no platforms left)
         appState.posts = appState.posts.filter(p => p.platforms && p.platforms.length > 0);
-        saveState();
+        removedIds.forEach(rid => {
+          pendingPostSyncIds.delete(rid);
+          if (firestoreDb) deletePostFromDb(rid);
+        });
+        persistPendingPostSyncIds();
+        saveState(modifiedIds);
         renderCalendar();
+        renderHolidayPlanner();
       } else {
         // Toggle on: open the push to calendar modal
         const text = getCopyVersionText(cv);
@@ -4064,7 +4128,6 @@ function formatStandardToInputDate(stdDateStr) {
 
 // ── Cloud Firestore Posts Sync ───────────────────────────────────────────────
 let postsRealtimeListener = null;
-let isPostsDirty = false;
 
 function setupRealtimePostsSubscription() {
   if (!firestoreDb || postsRealtimeListener) return;
@@ -4092,13 +4155,29 @@ function setupRealtimePostsSubscription() {
         });
       });
       
-      if (isPostsDirty) {
-        console.log('Local posts are unsynced (dirty state). Skipping cloud override...');
+      if (postsSyncInFlight > 0) {
+        console.log('Posts sync in flight; deferring cloud snapshot overwrite...');
         return;
       }
       
-      if (updatedPosts.length > 0) {
-        appState.posts = updatedPosts;
+      if (updatedPosts.length > 0 || pendingPostSyncIds.size > 0) {
+        // Merge cloud posts with any unsynced local posts so a refresh never wipes local additions/edits
+        const mergedMap = new Map();
+        updatedPosts.forEach(p => mergedMap.set(p.id, p));
+
+        if (pendingPostSyncIds.size > 0) {
+          const localPosts = loadStoredData('cbsocials_posts', appState.posts || []);
+          const localMap = new Map((Array.isArray(localPosts) ? localPosts : []).map(p => [p.id, p]));
+          pendingPostSyncIds.forEach(pid => {
+            if (pendingDeletions.has(pid)) return;
+            const localPost = localMap.get(pid) || (appState.posts || []).find(p => p && p.id === pid);
+            if (localPost) {
+              mergedMap.set(pid, localPost);
+            }
+          });
+        }
+
+        appState.posts = Array.from(mergedMap.values());
         localStorage.setItem('cbsocials_posts', JSON.stringify(appState.posts));
         
         syncCopyVersionPlatformsFromCalendar();
@@ -4106,7 +4185,12 @@ function setupRealtimePostsSubscription() {
         renderCalendar();
         renderFeedSimulator();
         renderHolidayPlanner();
-        console.log('Firebase Firestore posts synchronized. Total:', updatedPosts.length);
+        console.log('Firebase Firestore posts synchronized. Total:', appState.posts.length);
+
+        // Flush any pending unsynced local posts back up to Firestore now that we're connected
+        if (pendingPostSyncIds.size > 0) {
+          savePostsToCloud(Array.from(pendingPostSyncIds));
+        }
       } else {
         const local = localStorage.getItem('cbsocials_posts');
         let localPosts = [];
@@ -4130,39 +4214,65 @@ function setupRealtimePostsSubscription() {
     });
 }
 
-async function savePostsToCloud() {
+async function savePostsToCloud(postIds = null) {
   if (!firebaseAuth || !firestoreDb) return;
   const user = firebaseAuth.currentUser;
   if (!user) return;
-  
+
+  let postsToSave = [];
+  if (postIds !== null) {
+    const idSet = new Set(Array.isArray(postIds) ? postIds : [postIds]);
+    postsToSave = (appState.posts || []).filter(p => p && p.id && idSet.has(p.id));
+  } else if (pendingPostSyncIds.size > 0) {
+    postsToSave = (appState.posts || []).filter(p => p && p.id && pendingPostSyncIds.has(p.id));
+  } else {
+    postsToSave = (appState.posts || []).filter(p => p && p.id);
+  }
+
+  // Filter out any invalid Firestore document IDs (cannot be empty or contain '/')
+  postsToSave = postsToSave.filter(p => typeof p.id === 'string' && p.id.trim() !== '' && !p.id.includes('/'));
+  if (postsToSave.length === 0) return;
+
+  postsSyncInFlight++;
   try {
-    isPostsDirty = true;
-    const batch = firestoreDb.batch();
-    
-    appState.posts.forEach(p => {
-      const docRef = firestoreDb.collection('cbsocials_posts').doc(p.id);
-      batch.set(docRef, {
-        id: p.id,
-        storyId: p.storyId || null,
-        cvIdx: p.cvIdx !== undefined ? p.cvIdx : null,
-        title: p.title || '',
-        text: p.text || '',
-        platforms: p.platforms || [],
-        scheduledDate: p.scheduledDate || '',
-        scheduledTime: p.scheduledTime || '',
-        status: p.status || 'Draft',
-        postType: p.postType || '',
-        assetNote: p.assetNote || '',
-        updatedAt: p.updatedAt || new Date().toISOString(),
-        userId: user.uid
+    // Chunk writes into batches of 200 to stay safely below Firestore's 500-write batch limit
+    const chunkSize = 200;
+    for (let i = 0; i < postsToSave.length; i += chunkSize) {
+      const chunk = postsToSave.slice(i, i + chunkSize);
+      const batch = firestoreDb.batch();
+
+      chunk.forEach(p => {
+        const docRef = firestoreDb.collection('cbsocials_posts').doc(p.id);
+        batch.set(docRef, {
+          id: p.id,
+          storyId: p.storyId || null,
+          cvIdx: p.cvIdx !== undefined && p.cvIdx !== null ? p.cvIdx : null,
+          title: p.title || '',
+          text: p.text || '',
+          platforms: Array.isArray(p.platforms) ? p.platforms : [],
+          scheduledDate: p.scheduledDate || '',
+          scheduledTime: p.scheduledTime || '',
+          status: p.status || 'Draft',
+          postType: p.postType || '',
+          assetNote: p.assetNote || '',
+          updatedAt: p.updatedAt || new Date().toISOString(),
+          userId: user.uid
+        }, { merge: true });
       });
-    });
-    
-    await batch.commit();
-    isPostsDirty = false;
-    console.log('Posts saved to Firebase Firestore successfully.');
+
+      await batch.commit();
+
+      // Mark committed IDs as synced
+      chunk.forEach(p => pendingPostSyncIds.delete(p.id));
+      persistPendingPostSyncIds();
+    }
+
+    console.log(`Synced ${postsToSave.length} post(s) to Firebase Firestore successfully.`);
   } catch (err) {
     console.error('Failed to save posts to Firebase:', err);
+    showToast('Saved locally — cloud sync will retry automatically.');
+  } finally {
+    postsSyncInFlight = Math.max(0, postsSyncInFlight - 1);
   }
 }
 
@@ -4782,7 +4892,8 @@ function renderCalendar() {
           const post = appState.posts.find(p => p.id === postId);
           if (post) {
             post.status = post.status === 'Published' ? 'Scheduled' : 'Published';
-            saveState();
+            post.updatedAt = new Date().toISOString();
+            saveState([post.id]);
             renderDrafts();
             renderCalendar();
             renderFeedSimulator();
@@ -6064,7 +6175,7 @@ function setPostType(postId, newType) {
   const nextType = post.postType === newType ? '' : newType;
   post.postType = nextType;
   post.updatedAt = new Date().toISOString();
-  saveState();
+  saveState([post.id]);
   renderHolidayPlanner();
   renderCalendar();
   renderDrafts();
@@ -6105,7 +6216,7 @@ function rescheduleHolidayPost(postId, targetDateStr, sourcePlatform = null, tar
     post.platforms = nextPlatforms;
   }
   post.updatedAt = new Date().toISOString();
-  saveState();
+  saveState([post.id]);
   renderHolidayPlanner();
   renderCalendar();
   renderDrafts();
@@ -6435,7 +6546,8 @@ function attachHolidayPostInteractions(container) {
       const post = appState.posts.find(p => p.id === btn.dataset.id);
       if (post) {
         post.status = post.status === 'Published' ? 'Scheduled' : 'Published';
-        saveState();
+        post.updatedAt = new Date().toISOString();
+        saveState([post.id]);
         renderHolidayPlanner();
         renderCalendar();
         renderDrafts();
