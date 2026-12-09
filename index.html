@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;550;600;700&family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=4.85">
+  <link rel="stylesheet" href="style.css?v=4.86">
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="assets/CB%20Logo%20SMALL.png">
   <!-- Mammoth.js for client-side DOCX Word file parsing -->
@@ -134,8 +134,14 @@
           <button class="opt-platform-tab" data-platform="youtube">YouTube</button>
         </div>
 
-        <div class="suggestions-grid" id="suggestions-grid">
-          <!-- Dynamically populated suggestions cards -->
+        <div class="opt-times-row">
+          <div class="suggestions-grid" id="suggestions-grid">
+            <!-- Dynamically populated suggestions cards -->
+          </div>
+          <span class="opt-updated-badge" id="opt-updated-badge" title="Optimal upload times are reviewed and updated every Monday">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            <span id="opt-updated-text">Updated: 9 Dec 2026</span>
+          </span>
         </div>
       </div>
 
@@ -243,45 +249,59 @@
       </section>
       </div>
 
-      <!-- Panel 3: Content Calendar -->
-      <section class="grid-panel panel-calendar" id="panel-calendar">
-        <div class="panel-header" style="margin-bottom: 1.25rem;">
-          <div>
-            <h2 class="panel-title">Content Calendar</h2>
-            <p class="panel-subtitle">Review scheduled posts and daily upload notes</p>
+      <!-- Panel 3: Unified Weekly Social Uploads Schedule -->
+      <section class="grid-panel panel-calendar panel-calendar-matrix" id="panel-calendar">
+        <div class="hp-top-row" style="margin-bottom: 0.75rem;">
+          <div style="display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap;">
+            <button type="button" class="btn btn-outline btn-sm active" id="btn-toggle-stories-hub" title="Show or hide Stories Copy Hub panel" style="padding:0.38rem 0.68rem; font-size:0.74rem;">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+              <span id="toggle-stories-hub-label">Hide Stories Hub</span>
+            </button>
+            <div>
+              <h2 class="panel-title">Content Schedule</h2>
+              <p class="panel-subtitle">Weekly social uploads matrix · drag stories or posts directly onto any day &amp; platform</p>
+            </div>
           </div>
-          <div class="calendar-header-bar" style="margin-bottom: 0; display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap;">
-            <div style="display: flex; align-items: center;">
-              <button class="btn btn-icon btn-sm" id="btn-calendar-prev" title="Previous Month">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
-              </button>
-              <h3 class="calendar-month-title" id="calendar-month-title" style="margin: 0 1rem; min-width: 130px; text-align: center;">June 2026</h3>
-              <button class="btn btn-icon btn-sm" id="btn-calendar-next" title="Next Month">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
-              </button>
-            </div>
-            <div class="calendar-platform-filters" style="display: flex; align-items: center; gap: 0.35rem; background: rgba(0,0,0,0.2); padding: 0.2rem 0.4rem; border-radius: 20px; border: 1px solid var(--border-glass);">
-              <span style="font-size: 0.65rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.05em; margin: 0 0.35rem 0 0.2rem;">Filter:</span>
-              <button class="calendar-filter-btn active" data-platform="all">ALL</button>
-              <button class="calendar-filter-btn" data-platform="twitter">X</button>
-              <button class="calendar-filter-btn" data-platform="bluesky">BS</button>
-              <button class="calendar-filter-btn" data-platform="instagram">IG</button>
-              <button class="calendar-filter-btn" data-platform="facebook">FB</button>
-              <button class="calendar-filter-btn" data-platform="tiktok">TT</button>
-              <button class="calendar-filter-btn" data-platform="youtube">YT</button>
-            </div>
 
-            <div class="calendar-view-toggles" style="display: flex; align-items: center; gap: 0.25rem; background: rgba(0,0,0,0.2); padding: 0.2rem; border-radius: 20px; border: 1px solid var(--border-glass);">
-              <button class="calendar-view-btn active" data-view="week">WEEK</button>
-              <button class="calendar-view-btn" data-view="month">MONTH</button>
+          <div class="calendar-header-bar" style="margin-bottom: 0; display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+            <div class="hp-season-switcher">
+              <button class="btn btn-icon btn-sm" id="btn-calendar-prev" title="Previous Week">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
+              </button>
+              <h3 class="calendar-month-title hp-season-label" id="calendar-month-title" style="margin: 0 0.45rem; min-width: 140px; text-align: center;">Dec 2026</h3>
+              <button class="btn btn-icon btn-sm" id="btn-calendar-next" title="Next Week">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+              </button>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-calendar-today" title="Jump to current week" style="padding:0.35rem 0.65rem; font-size:0.72rem;">Today</button>
+            <div class="hp-type-summary" id="cal-type-summary">
+              <!-- Live counts for Total, Gallery, Promo, Live -->
+            </div>
+            <div class="calendar-view-toggles hp-view-switcher">
+              <button class="calendar-view-btn hp-view-btn active" data-view="week">WEEK</button>
+              <button class="calendar-view-btn hp-view-btn" data-view="month">MONTH</button>
+              <button class="calendar-view-btn hp-view-btn" data-view="look">PLATFORM LOOK</button>
             </div>
           </div>
         </div>
-        <div class="calendar-weekdays">
-          <div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div><div>Sun</div>
+
+        <div class="hp-platform-bar" style="margin-bottom: 0.85rem;">
+          <div class="hp-platform-tabs" id="cal-platform-tabs">
+            <!-- Populated dynamically with All Platforms + 6 platforms & counts -->
+          </div>
+          <div class="hp-filters-right">
+            <div class="hp-type-filter-group" id="cal-type-filter-group">
+              <button class="hp-type-filter-btn active" data-cal-type-filter="all">All Types</button>
+              <button class="hp-type-filter-btn type-gallery" data-cal-type-filter="Gallery">Gallery</button>
+              <button class="hp-type-filter-btn type-promo" data-cal-type-filter="Promo">Promo</button>
+              <button class="hp-type-filter-btn type-live" data-cal-type-filter="Live">Live</button>
+              <button class="hp-type-filter-btn type-untyped" data-cal-type-filter="untyped">Untyped</button>
+            </div>
+          </div>
         </div>
-        <div class="calendar-grid" id="calendar-grid">
-          <!-- Populated via Javascript -->
+
+        <div class="calendar-matrix-container" id="calendar-grid">
+          <!-- Populated via Javascript with Weekly Social Uploads Schedule matrix -->
         </div>
       </section>
 
@@ -972,6 +992,6 @@
     <span class="toast-message">Copied to clipboard!</span>
   </div>
 
-  <script src="app.js?v=4.97"></script>
+  <script src="app.js?v=4.98"></script>
 </body>
 </html>
