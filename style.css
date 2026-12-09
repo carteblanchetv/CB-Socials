@@ -62,12 +62,19 @@
   padding: 0;
 }
 
+html {
+  height: auto;
+  overflow-y: auto;
+}
+
 body {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   background-color: var(--bg-app);
   color: var(--text-primary);
   min-height: 100vh;
-  overflow-y: auto;
+  height: auto;
+  overflow-x: clip;
+  overflow-y: visible;
   position: relative;
   transition: background-color 0.3s ease, color 0.3s ease;
   line-height: 1.5;
@@ -121,11 +128,12 @@ body {
   z-index: 1;
   max-width: 1600px;
   margin: 0 auto;
-  padding: 0.65rem 1.25rem;
+  padding: 0.65rem 1.25rem 2.5rem;
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-  overflow-y: auto;
+  height: auto;
+  overflow: visible;
   gap: 0.65rem;
 }
 
@@ -4830,9 +4838,26 @@ textarea {
   opacity: 0.75;
 }
 
-/* Give Calendar Workspace generous width for 6-platform matrix alongside Stories Copy Hub */
+/* Give Calendar Workspace generous width & unrestricted natural vertical scrolling */
 .dashboard-grid {
   grid-template-columns: minmax(320px, 0.85fr) minmax(0, 2.35fr);
+  align-items: start;
+  flex: none;
+  height: auto;
+  min-height: 0;
+  overflow: visible;
+  padding-bottom: 2rem;
+}
+.dashboard-grid .dashboard-left-col {
+  position: sticky;
+  top: 0.75rem;
+  max-height: calc(100vh - 1.5rem);
+}
+.dashboard-grid .panel-copy-hub {
+  max-height: calc(100vh - 1.5rem);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 .dashboard-grid.stories-hub-collapsed {
   grid-template-columns: 1fr;
@@ -4844,19 +4869,35 @@ textarea {
   .dashboard-grid {
     grid-template-columns: 1fr;
   }
+  .dashboard-grid .dashboard-left-col {
+    position: static;
+    max-height: none;
+  }
+  .dashboard-grid .panel-copy-hub {
+    max-height: 560px;
+  }
 }
 
-.panel-calendar-matrix {
+.panel-calendar.panel-calendar-matrix {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  height: auto;
+  min-height: auto;
+  max-height: none;
+  overflow: visible;
 }
 .calendar-matrix-container {
   display: flex;
   flex-direction: column;
   gap: 1rem;
   min-width: 0;
-  flex: 1;
+  height: auto;
+  overflow: visible;
+}
+.hp-matrix-scroll {
+  overflow-x: auto;
+  overflow-y: visible;
 }
 
 /* Daily upload note indicator inside Matrix DAY column */
