@@ -4345,10 +4345,12 @@ textarea {
 
 .hp-matrix-scroll {
   width: 100%;
-  overflow-x: auto;
+  overflow: auto;
+  max-height: calc(100vh - 190px);
+  position: relative;
   border-radius: 10px;
   border: 1.5px solid var(--border-focus);
-  background: rgba(0, 0, 0, 0.18);
+  background: #12141c;
 }
 [data-theme="light"] .hp-matrix-scroll {
   border-color: rgba(15, 23, 42, 0.28);
@@ -4357,7 +4359,8 @@ textarea {
 
 .hp-matrix-table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   table-layout: fixed;
   min-width: 860px;
 }
@@ -4367,35 +4370,62 @@ textarea {
 
 .hp-matrix-table th,
 .hp-matrix-table td {
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: none;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   vertical-align: top;
   padding: 0;
 }
+.hp-matrix-table th:last-child,
+.hp-matrix-table td:last-child {
+  border-right: none;
+}
+.hp-matrix-table tbody tr:last-child td {
+  border-bottom: none;
+}
 [data-theme="light"] .hp-matrix-table th,
 [data-theme="light"] .hp-matrix-table td {
-  border-color: rgba(15, 23, 42, 0.14);
+  border-right-color: rgba(15, 23, 42, 0.14);
+  border-bottom-color: rgba(15, 23, 42, 0.14);
 }
 
-/* Header row: DAY + Platforms */
+/* Frozen Top Header Row: DAY + Platforms */
 .hp-matrix-table thead th {
-  background: rgba(99, 102, 241, 0.1);
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: #1a1f33;
   color: var(--text-primary);
   font-family: 'Outfit', sans-serif;
   font-size: 0.78rem;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  padding: 0.55rem 0.6rem;
+  padding: 0.58rem 0.6rem;
   text-align: left;
-  position: relative;
+  border-bottom: 1.5px solid rgba(255, 255, 255, 0.15);
 }
 [data-theme="light"] .hp-matrix-table thead th {
   background: #eef2ff;
   color: #1e293b;
+  border-bottom-color: rgba(15, 23, 42, 0.18);
 }
 
+/* Frozen Top-Left Corner ("DAY") */
 .hp-matrix-table thead th.hp-col-day {
   width: 118px;
+  position: sticky;
+  top: 0;
+  left: 0;
+  z-index: 30;
+  background: #1a1f33;
+  border-right: 1.5px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 3px 0 10px rgba(0, 0, 0, 0.28);
+}
+[data-theme="light"] .hp-matrix-table thead th.hp-col-day {
+  background: #eef2ff;
+  border-right-color: rgba(15, 23, 42, 0.18);
+  box-shadow: 3px 0 8px rgba(15, 23, 42, 0.08);
 }
 .hp-matrix-th-inner {
   display: inline-flex;
@@ -4415,25 +4445,35 @@ textarea {
 .hp-matrix-table thead th[data-col-platform="bluesky"] { box-shadow: inset 0 2.5px 0 rgba(56, 189, 248, 0.65); }
 .hp-matrix-table thead th[data-col-platform="instagram"] { box-shadow: inset 0 2.5px 0 rgba(236, 72, 153, 0.6); }
 
-/* Leftmost DAY column */
+/* Frozen Leftmost DAY Column */
 .hp-matrix-day-cell {
-  background: rgba(99, 102, 241, 0.06);
+  position: sticky;
+  left: 0;
+  z-index: 15;
+  background: #161a29;
   padding: 0.55rem 0.65rem !important;
   vertical-align: middle !important;
+  border-right: 1.5px solid rgba(255, 255, 255, 0.15) !important;
+  box-shadow: 3px 0 10px rgba(0, 0, 0, 0.25);
 }
 [data-theme="light"] .hp-matrix-day-cell {
   background: #f1f5f9;
+  border-right-color: rgba(15, 23, 42, 0.18) !important;
+  box-shadow: 3px 0 8px rgba(15, 23, 42, 0.06);
 }
-.hp-matrix-row.out-of-season .hp-matrix-day-cell,
+.hp-matrix-row.out-of-season .hp-matrix-day-cell > * {
+  opacity: 0.45;
+}
 .hp-matrix-row.out-of-season .hp-matrix-cell {
   opacity: 0.4;
 }
 .hp-matrix-row.is-today .hp-matrix-day-cell {
-  background: rgba(45, 212, 191, 0.13);
-  box-shadow: inset 3px 0 0 rgba(45, 212, 191, 0.75);
+  background: #132a2c;
+  box-shadow: inset 3px 0 0 rgba(45, 212, 191, 0.8), 3px 0 10px rgba(0, 0, 0, 0.25);
 }
 [data-theme="light"] .hp-matrix-row.is-today .hp-matrix-day-cell {
   background: #e6fffa;
+  box-shadow: inset 3px 0 0 #0d9488, 3px 0 8px rgba(15, 23, 42, 0.06);
 }
 .hp-matrix-day-name {
   font-family: 'Outfit', sans-serif;
@@ -4894,10 +4934,6 @@ textarea {
   min-width: 0;
   height: auto;
   overflow: visible;
-}
-.hp-matrix-scroll {
-  overflow-x: auto;
-  overflow-y: visible;
 }
 
 /* Daily upload note indicator inside Matrix DAY column */
