@@ -1270,6 +1270,8 @@ function openNewPostModalForSuggested(platform, time12h) {
 
 // 4. Copy Drafts Hub Renderer
 function renderDrafts() {
+  const scrollContainer = elements.draftsGrid ? elements.draftsGrid.closest('.drafts-list-container') : null;
+  const prevScrollTop = scrollContainer ? scrollContainer.scrollTop : 0;
   const query = appState.searchQuery.toLowerCase();
   
   const filteredPosts = appState.posts.filter(post => {
@@ -1288,7 +1290,7 @@ function renderDrafts() {
   }
 
   elements.draftsEmptyState.style.display = 'none';
-  elements.draftsGrid.innerHTML = '';
+  const frag = document.createDocumentFragment();
 
   filteredPosts.forEach(post => {
     const card = document.createElement('div');
@@ -1364,8 +1366,11 @@ function renderDrafts() {
       card.style.background = 'var(--card-hover-bg)';
     }
 
-    elements.draftsGrid.appendChild(card);
+    frag.appendChild(card);
   });
+
+  elements.draftsGrid.replaceChildren(frag);
+  if (scrollContainer) scrollContainer.scrollTop = prevScrollTop;
 
   // Attach Action Button Handlers
   elements.draftsGrid.querySelectorAll('.btn-action-preview').forEach(btn => {
@@ -3899,6 +3904,7 @@ function getCopyVersionPlatforms(cv) {
 function renderStoriesHub() {
   const container = elements.storiesHubList;
   const emptyEl = elements.storiesHubEmpty;
+  const prevScrollTop = container ? container.scrollTop : 0;
   const query = appState.storySearch;
 
   let stories = appState.stories;
@@ -3911,13 +3917,13 @@ function renderStoriesHub() {
     );
   }
 
-  container.innerHTML = '';
-
   if (stories.length === 0) {
+    container.innerHTML = '';
     emptyEl.style.display = 'flex';
     return;
   }
   emptyEl.style.display = 'none';
+  const frag = document.createDocumentFragment();
 
   // Sort by TX date descending (most recent first)
   const sortedStories = [...stories].sort((a, b) => {
@@ -4107,8 +4113,11 @@ function renderStoriesHub() {
       groupEl.appendChild(storyCard);
     });
 
-    container.appendChild(groupEl);
+    frag.appendChild(groupEl);
   });
+
+  container.replaceChildren(frag);
+  container.scrollTop = prevScrollTop;
 
   // Attach copy/draft/edit/delete/platform-toggle events
   container.querySelectorAll('.btn-story-copy-version').forEach(btn => {
@@ -5344,8 +5353,78 @@ function getMonthWeekObjects(year, month) {
   return weeks;
 }
 
+function captureScheduleScrollState(rootEl) {
+  const isVisible = Boolean(rootEl && rootEl.offsetParent !== null);
+  const state = {
+    isVisible,
+    winX: window.scrollX || window.pageXOffset || 0,
+    winY: window.scrollY || window.pageYOffset || 0,
+    rootTop: rootEl ? rootEl.scrollTop : 0,
+    rootLeft: rootEl ? rootEl.scrollLeft : 0,
+    matrixByKey: {},
+    sidebarTop: null,
+    sidebarLeft: null
+  };
+  if (rootEl) {
+    rootEl.querySelectorAll('.hp-matrix-scroll').forEach((el, idx) => {
+      const card = el.closest('[data-cal-week-monday], [id^="hp-week-card-"]');
+      const key = card
+        ? (card.dataset.calWeekMonday ? `cal:${card.dataset.calWeekMonday}` : `hp:${card.id}`)
+        : `idx:${idx}`;
+      state.matrixByKey[key] = { top: el.scrollTop, left: el.scrollLeft };
+    });
+    const sidebar = rootEl.querySelector('.hp-sidebar-day-list');
+    if (sidebar) {
+      state.sidebarTop = sidebar.scrollTop;
+      state.sidebarLeft = sidebar.scrollLeft;
+    }
+  }
+  return state;
+}
+
+function restoreScheduleScrollState(rootEl, state) {
+  if (!rootEl || !state) return;
+
+  const restoreInner = (onlyIfReset = false) => {
+    rootEl.querySelectorAll('.hp-matrix-scroll').forEach((el, idx) => {
+      const card = el.closest('[data-cal-week-monday], [id^="hp-week-card-"]');
+      const key = card
+        ? (card.dataset.calWeekMonday ? `cal:${card.dataset.calWeekMonday}` : `hp:${card.id}`)
+        : `idx:${idx}`;
+      const saved = state.matrixByKey[key];
+      if (saved) {
+        if (!onlyIfReset || (saved.top > 0 && el.scrollTop === 0)) el.scrollTop = saved.top;
+        if (!onlyIfReset || (saved.left > 0 && el.scrollLeft === 0)) el.scrollLeft = saved.left;
+      }
+    });
+
+    if (state.sidebarTop !== null) {
+      const sidebar = rootEl.querySelector('.hp-sidebar-day-list');
+      if (sidebar) {
+        if (!onlyIfReset || (state.sidebarTop > 0 && sidebar.scrollTop === 0)) sidebar.scrollTop = state.sidebarTop;
+        if (!onlyIfReset || ((state.sidebarLeft || 0) > 0 && sidebar.scrollLeft === 0)) sidebar.scrollLeft = state.sidebarLeft || 0;
+      }
+    }
+  };
+
+  restoreInner(false);
+
+  if (state.rootTop || state.rootLeft) {
+    rootEl.scrollTop = state.rootTop;
+    rootEl.scrollLeft = state.rootLeft;
+  }
+
+  if (state.isVisible) {
+    window.scrollTo(state.winX, state.winY);
+  }
+
+  requestAnimationFrame(() => restoreInner(true));
+}
+
 function renderCalendar() {
   if (!elements.calendarGrid) return;
+  const scrollState = captureScheduleScrollState(elements.calendarGrid);
+  const tabsScrollLeft = elements.calPlatformTabs ? elements.calPlatformTabs.scrollLeft : 0;
 
   const d = appState.currentCalendarDate;
   const year = d.getFullYear();
@@ -5431,6 +5510,7 @@ function renderCalendar() {
     ].join('');
 
     elements.calPlatformTabs.innerHTML = tabsHtml;
+    elements.calPlatformTabs.scrollLeft = tabsScrollLeft;
     elements.calPlatformTabs.querySelectorAll('.hp-platform-tab').forEach(btn => {
       btn.addEventListener('click', () => {
         appState.calendarPlatformFilter = btn.dataset.platform;
@@ -5467,6 +5547,7 @@ function renderCalendar() {
   if (viewMode === 'look') {
     const activeWeek = weeksToRender[0];
     renderCalendarWeeklyPlatformLook(activeWeek, filteredPosts, platFilter, typeFilter);
+    restoreScheduleScrollState(elements.calendarGrid, scrollState);
     return;
   }
 
@@ -5679,6 +5760,7 @@ function renderCalendar() {
   });
 
   attachHolidayPostInteractions(elements.calendarGrid);
+  restoreScheduleScrollState(elements.calendarGrid, scrollState);
 }
 
 function renderCalendarWeeklyPlatformLook(week, filteredPosts, plat, typeFilter) {
@@ -7285,6 +7367,10 @@ function initHolidayPlannerEvents() {
 
 function renderHolidayPlanner() {
   if (!elements.holidayPlannerWorkspace) return;
+  const timelineScrollState = captureScheduleScrollState(elements.hpTimelineContainer);
+  const previewScrollState = captureScheduleScrollState(elements.hpPreviewContainer);
+  const hpTabsScrollLeft = elements.hpPlatformTabs ? elements.hpPlatformTabs.scrollLeft : 0;
+  const hpStripScrollLeft = elements.hpWeekStrip ? elements.hpWeekStrip.scrollLeft : 0;
 
   const seasonYear = Number(appState.hpSeasonYear) || getDefaultHolidaySeasonYear();
   const weeks = getDecJanWeeks(seasonYear);
@@ -7332,6 +7418,7 @@ function renderHolidayPlanner() {
     ].join('');
 
     elements.hpPlatformTabs.innerHTML = platformTabsHtml;
+    elements.hpPlatformTabs.scrollLeft = hpTabsScrollLeft;
     elements.hpPlatformTabs.querySelectorAll('.hp-platform-tab').forEach(btn => {
       btn.addEventListener('click', () => {
         appState.hpPlatform = btn.dataset.platform;
@@ -7382,6 +7469,7 @@ function renderHolidayPlanner() {
     }).join('');
 
     elements.hpWeekStrip.innerHTML = monthBtns + weekPills;
+    elements.hpWeekStrip.scrollLeft = hpStripScrollLeft;
 
     elements.hpWeekStrip.querySelectorAll('.hp-month-btn').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -7414,10 +7502,12 @@ function renderHolidayPlanner() {
     if (elements.hpTimelineContainer) elements.hpTimelineContainer.style.display = 'flex';
     if (elements.hpPreviewContainer) elements.hpPreviewContainer.style.display = 'none';
     renderHolidayPlannerTimeline(seasonYear, weeks, filteredPosts);
+    restoreScheduleScrollState(elements.hpTimelineContainer, timelineScrollState);
   } else {
     if (elements.hpTimelineContainer) elements.hpTimelineContainer.style.display = 'none';
     if (elements.hpPreviewContainer) elements.hpPreviewContainer.style.display = 'flex';
     renderHolidayPlannerWeeklyPreview(seasonYear, weeks, filteredPosts);
+    restoreScheduleScrollState(elements.hpPreviewContainer, previewScrollState);
   }
 }
 
