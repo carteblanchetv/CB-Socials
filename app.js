@@ -856,6 +856,9 @@ const elements = {
   pushCalendarCopyPreview: document.getElementById('push-calendar-copy-preview'),
   pushCalendarPlatformsContainer: document.getElementById('push-calendar-platforms-container'),
   pushPlatformsSelector: document.getElementById('push-platforms-selector'),
+  pushPostType: document.getElementById('push-post-type'),
+  pushPostTypeSelector: document.getElementById('push-post-type-selector'),
+  pushPostAssetNote: document.getElementById('push-post-asset-note'),
   btnPushCalendarSave: document.getElementById('btn-push-calendar-save'),
   btnPushCalendarClose: document.getElementById('btn-push-calendar-close'),
   btnPushCalendarCancel: document.getElementById('btn-push-calendar-cancel'),
@@ -2191,6 +2194,14 @@ function initEvents() {
   elements.btnAddCopyVersion.addEventListener('click', () => addCopyVersionField());
 
   // Push to Calendar Modal Events
+  if (elements.pushPostTypeSelector) {
+    elements.pushPostTypeSelector.querySelectorAll('.post-type-option').forEach(btn => {
+      btn.addEventListener('click', () => {
+        setPushPostType(btn.dataset.type || '');
+      });
+    });
+  }
+
   if (elements.pushCalendarForm) {
     elements.pushCalendarForm.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -2233,6 +2244,8 @@ function initEvents() {
       // For each platform, create a separate post/draft item
       const createdPostIds = [];
       const pushNowIso = new Date().toISOString();
+      const selectedPostType = elements.pushPostType ? elements.pushPostType.value : '';
+      const selectedAssetNote = elements.pushPostAssetNote ? elements.pushPostAssetNote.value.trim() : '';
       selectedPlatforms.forEach(plat => {
         const dateVal = document.getElementById(`push-date-${plat}`).value;
         const timeVal = document.getElementById(`push-time-${plat}`).value;
@@ -2247,8 +2260,8 @@ function initEvents() {
           scheduledDate: dateVal,
           scheduledTime: timeVal,
           status: 'Scheduled',
-          postType: '',
-          assetNote: '',
+          postType: selectedPostType,
+          assetNote: selectedAssetNote,
           updatedAt: pushNowIso
         };
         
@@ -5866,10 +5879,25 @@ function renderCalendarWeeklyPlatformLook(week, filteredPosts, plat, typeFilter)
   attachHolidayPostInteractions(elements.calendarGrid);
 }
 
+function setPushPostType(val) {
+  const normalized = (val && POST_TYPES_CONFIG[val]) ? val : '';
+  if (elements.pushPostType) {
+    elements.pushPostType.value = normalized;
+  }
+  if (elements.pushPostTypeSelector) {
+    elements.pushPostTypeSelector.querySelectorAll('.post-type-option').forEach(btn => {
+      btn.classList.toggle('active', (btn.dataset.type || '') === normalized);
+    });
+  }
+}
+
 function openPushToCalendarModal(storyId, cvIdx, text, taggedPlatforms, targetDate = null) {
   elements.pushCalendarStoryId.value = storyId;
   elements.pushCalendarCvIdx.value = cvIdx;
   elements.pushCalendarCopyPreview.textContent = text;
+  const activeTypeFilter = ['Gallery', 'Promo', 'Live'].includes(appState.calendarTypeFilter) ? appState.calendarTypeFilter : '';
+  setPushPostType(activeTypeFilter);
+  if (elements.pushPostAssetNote) elements.pushPostAssetNote.value = '';
   
   // Save parameters to modal state for redraws
   elements.pushCalendarModal.dataset.storyId = storyId;
