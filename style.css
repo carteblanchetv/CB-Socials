@@ -3790,6 +3790,20 @@ textarea {
 .hp-post-card.type-promo { border-left-color: #f59e0b; }
 .hp-post-card.type-live { border-left-color: #ef4444; }
 .hp-post-card.dragging { opacity: 0.45; }
+.hp-post-card.is-published {
+  padding: 0.3rem 0.5rem;
+  gap: 0;
+  opacity: 0.86;
+}
+.hp-post-card.is-published:hover {
+  opacity: 1;
+}
+.hp-post-card.is-published .hp-post-title,
+.hp-post-card.is-published .hp-post-snippet,
+.hp-post-card.is-published .hp-post-meta-row,
+.hp-post-card.is-published .hp-inline-type-bar {
+  display: none;
+}
 
 .hp-post-top {
   display: flex;
@@ -4591,6 +4605,20 @@ textarea {
 }
 .hp-matrix-slot.dragging {
   opacity: 0.45;
+}
+.hp-matrix-slot.is-published {
+  opacity: 0.86;
+}
+.hp-matrix-slot.is-published:hover {
+  opacity: 1;
+}
+.hp-matrix-slot.is-published .hp-slot-time-bar {
+  border-bottom: none;
+}
+.hp-matrix-slot.is-published .hp-slot-title-row,
+.hp-matrix-slot.is-published .hp-slot-detail-row,
+.hp-matrix-slot.is-published .hp-slot-type-row {
+  display: none;
 }
 
 /* Content-Type Colour-Coded Time Header Bars & Slot Tints

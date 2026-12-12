@@ -16,6 +16,118 @@ const POST_TYPES_CONFIG = {
   Live: { label: 'Live', cssClass: 'type-live', desc: 'Live broadcast / real-time stream' }
 };
 
+// Automatic Carte Blanche broadcast sign-off copy for Promo & Gallery posts
+const CARTE_BLANCHE_CTA_CONFIG = {
+  facebook: {
+    time: '7 pm',
+    channel: 'on @MNet channel 101, and @Dstv Stream.',
+    tags: '#southafrica #news'
+  },
+  twitter: {
+    time: '7pm',
+    channel: 'on @MNet channel 101, and @DStv Stream.',
+    tags: ''
+  },
+  bluesky: {
+    time: '7pm',
+    channel: 'on M-Net channel 101, and DStv Stream.',
+    tags: '#southafrica #news'
+  },
+  tiktok: {
+    time: '7pm',
+    channel: 'on @mnet channel 101, and @dstv_southafrica Stream.',
+    tags: '#southafrica #news #fyp'
+  },
+  instagram: {
+    time: '7pm',
+    channel: 'on @mnettv channel 101, and @dstvza Stream.',
+    tags: '#southafrica #news #instagram'
+  }
+};
+
+const CARTE_BLANCHE_SUNDAY_LEAD_INS = [
+  "That's #CarteBlanche tonight at",
+  "Join #CarteBlanche tonight at",
+  "Watch #CarteBlanche tonight at",
+  "Set your reminder for #CarteBlanche tonight at"
+];
+
+const CARTE_BLANCHE_CTA_TRAILING_REGEX = /(?:\s*\n\s*|\s+|^)(?:That's|Join|Watch|Set your reminder for) #CarteBlanche (?:this Sunday|tonight) at 7 ?pm on (?:@MNet|M-Net|@mnet|@mnettv) channel 101, and (?:@Dstv|@DStv|DStv|@dstv_southafrica|@dstvza) Stream\.(?:\s+#[a-zA-Z0-9_]+)*\s*$/i;
+
+function isAutoCtaEligiblePostType(postType) {
+  return postType === 'Promo' || postType === 'Gallery';
+}
+
+function isSundayDateStr(dateStr) {
+  if (!dateStr) return false;
+  const parts = String(dateStr).split('-');
+  if (parts.length !== 3) return false;
+  const y = parseInt(parts[0], 10);
+  const m = parseInt(parts[1], 10) - 1;
+  const d = parseInt(parts[2], 10);
+  if (isNaN(y) || isNaN(m) || isNaN(d)) return false;
+  return new Date(y, m, d, 12, 0, 0).getDay() === 0;
+}
+
+function hasAutoBroadcastCta(text) {
+  if (!text) return false;
+  return CARTE_BLANCHE_CTA_TRAILING_REGEX.test(String(text));
+}
+
+function stripAutoBroadcastCta(text) {
+  if (!text) return '';
+  return String(text).replace(CARTE_BLANCHE_CTA_TRAILING_REGEX, '').trimEnd();
+}
+
+function getNextSundayCtaLeadInIndex(dateStr, platform, excludePostId = null) {
+  const counts = new Array(CARTE_BLANCHE_SUNDAY_LEAD_INS.length).fill(0);
+  (appState.posts || []).forEach(p => {
+    if (!p || p.id === excludePostId) return;
+    if (p.scheduledDate !== dateStr) return;
+    if (!(p.platforms || []).includes(platform)) return;
+    if (!isAutoCtaEligiblePostType(p.postType)) return;
+    const postText = p.text || '';
+    CARTE_BLANCHE_SUNDAY_LEAD_INS.forEach((lead, idx) => {
+      if (postText.includes(lead)) {
+        counts[idx] += 1;
+      }
+    });
+  });
+  let minIdx = 0;
+  for (let i = 1; i < counts.length; i++) {
+    if (counts[i] < counts[minIdx]) minIdx = i;
+  }
+  return minIdx;
+}
+
+function buildBroadcastCta(platform, dateStr, excludePostId = null) {
+  const cfg = CARTE_BLANCHE_CTA_CONFIG[platform];
+  if (!cfg || !dateStr) return '';
+  const sunday = isSundayDateStr(dateStr);
+  const leadIn = sunday
+    ? CARTE_BLANCHE_SUNDAY_LEAD_INS[getNextSundayCtaLeadInIndex(dateStr, platform, excludePostId)]
+    : "That's #CarteBlanche this Sunday at";
+  const base = `${leadIn} ${cfg.time} ${cfg.channel}`;
+  return cfg.tags ? `${base} ${cfg.tags}` : base;
+}
+
+function applyAutoBroadcastCta(text, { platform, dateStr, postType, excludePostId = null, forceReplace = false } = {}) {
+  const raw = String(text || '').trim();
+  if (!isAutoCtaEligiblePostType(postType)) {
+    return raw;
+  }
+  if (!platform || !CARTE_BLANCHE_CTA_CONFIG[platform] || !dateStr) {
+    return raw;
+  }
+  if (hasAutoBroadcastCta(raw) && !forceReplace) {
+    return raw;
+  }
+  const base = forceReplace ? stripAutoBroadcastCta(raw) : raw;
+  const cta = buildBroadcastCta(platform, dateStr, excludePostId);
+  if (!cta) return base;
+  return base ? `${base}\n\n${cta}` : cta;
+}
+
 const HP_PLATFORM_ORDER = ['facebook', 'twitter', 'youtube', 'tiktok', 'bluesky', 'instagram'];
 
 function getDefaultHolidaySeasonYear() {
@@ -1885,7 +1997,7 @@ function initEvents() {
       }
     }
 
-    let savedPostId = id;
+    const savedPostIds = [];
     const nowIso = new Date().toISOString();
 
     if (id) {
@@ -1893,11 +2005,48 @@ function initEvents() {
       const index = appState.posts.findIndex(p => p.id === id);
       if (index !== -1) {
         const originalPost = appState.posts[index];
+        const prevEligible = isAutoCtaEligiblePostType(originalPost.postType);
+        const nextEligible = isAutoCtaEligiblePostType(postType);
+        const prevSunday = isSundayDateStr(originalPost.scheduledDate);
+        const nextSunday = isSundayDateStr(date);
+        const prevCtaPlatKey = (originalPost.platforms || []).filter(pl => Boolean(CARTE_BLANCHE_CTA_CONFIG[pl])).join(',');
+        const nextCtaPlats = platforms.filter(pl => Boolean(CARTE_BLANCHE_CTA_CONFIG[pl]));
+        const nextCtaPlatKey = nextCtaPlats.join(',');
+
+        let finalText = text;
+        if (!prevEligible && nextEligible) {
+          if (nextCtaPlats.length === 1 && date && !hasAutoBroadcastCta(finalText)) {
+            finalText = applyAutoBroadcastCta(finalText, {
+              platform: nextCtaPlats[0],
+              dateStr: date,
+              postType,
+              excludePostId: id
+            });
+          }
+        } else if (prevEligible && !nextEligible) {
+          if (hasAutoBroadcastCta(finalText)) {
+            finalText = stripAutoBroadcastCta(finalText);
+          }
+        } else if (nextEligible && hasAutoBroadcastCta(finalText) && (prevSunday !== nextSunday || prevCtaPlatKey !== nextCtaPlatKey)) {
+          if (nextCtaPlats.length === 1 && date) {
+            finalText = applyAutoBroadcastCta(finalText, {
+              platform: nextCtaPlats[0],
+              dateStr: date,
+              postType,
+              excludePostId: id,
+              forceReplace: true
+            });
+          } else if (nextCtaPlats.length === 0) {
+            finalText = stripAutoBroadcastCta(finalText);
+          }
+        }
+
         appState.posts[index] = {
           ...originalPost,
-          title, text, platforms, scheduledDate: date, scheduledTime: time, status, postType, assetNote,
+          title, text: finalText, platforms, scheduledDate: date, scheduledTime: time, status, postType, assetNote,
           updatedAt: nowIso
         };
+        savedPostIds.push(id);
         showToast('Draft updated successfully!');
 
         // Update story copy version tags
@@ -1906,7 +2055,7 @@ function initEvents() {
         
         // Fallback for older posts or minor edits: match by cleaned text
         if (!storyId || cvIdx === undefined) {
-          const cleanText = cleanTextForMatching(text);
+          const cleanText = cleanTextForMatching(stripAutoBroadcastCta(finalText));
           const matchingStory = appState.stories.find(s => 
             (s.copyVersions || []).some(cv => cleanTextForMatching(getCopyVersionText(cv)) === cleanText)
           );
@@ -1948,19 +2097,43 @@ function initEvents() {
       }
     } else {
       // Create new
-      const newPost = {
-        id: `post-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        title, text, platforms, scheduledDate: date, scheduledTime: time, status, postType, assetNote,
-        updatedAt: nowIso
-      };
-      savedPostId = newPost.id;
-      appState.posts.push(newPost);
-      // Auto-preview new drafts
-      appState.selectedPreviewPostId = newPost.id;
-      showToast('New copy draft created!');
+      const ctaPlats = platforms.filter(pl => Boolean(CARTE_BLANCHE_CTA_CONFIG[pl]));
+      if (isAutoCtaEligiblePostType(postType) && date && ctaPlats.length > 1) {
+        // Split per platform so each platform receives its exact Carte Blanche broadcast CTA
+        platforms.forEach(plat => {
+          const postText = applyAutoBroadcastCta(text, {
+            platform: plat,
+            dateStr: date,
+            postType
+          });
+          const newPost = {
+            id: `post-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            title, text: postText, platforms: [plat], scheduledDate: date, scheduledTime: time, status, postType, assetNote,
+            updatedAt: nowIso
+          };
+          savedPostIds.push(newPost.id);
+          appState.posts.push(newPost);
+          appState.selectedPreviewPostId = newPost.id;
+        });
+        showToast(`Created ${platforms.length} platform-tailored calendar posts!`);
+      } else {
+        const postText = (isAutoCtaEligiblePostType(postType) && date && ctaPlats.length === 1)
+          ? applyAutoBroadcastCta(text, { platform: ctaPlats[0], dateStr: date, postType })
+          : text;
+        const newPost = {
+          id: `post-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          title, text: postText, platforms, scheduledDate: date, scheduledTime: time, status, postType, assetNote,
+          updatedAt: nowIso
+        };
+        savedPostIds.push(newPost.id);
+        appState.posts.push(newPost);
+        // Auto-preview new drafts
+        appState.selectedPreviewPostId = newPost.id;
+        showToast('New copy draft created!');
+      }
     }
 
-    saveState(savedPostId ? [savedPostId] : null);
+    saveState(savedPostIds.length > 0 ? savedPostIds : null);
     elements.postModal.style.display = 'none';
     renderDrafts();
     renderCalendar();
@@ -2254,13 +2427,18 @@ function initEvents() {
       selectedPlatforms.forEach(plat => {
         const dateVal = document.getElementById(`push-date-${plat}`).value;
         const timeVal = document.getElementById(`push-time-${plat}`).value;
+        const postText = applyAutoBroadcastCta(text, {
+          platform: plat,
+          dateStr: dateVal,
+          postType: selectedPostType
+        });
         
         const newPost = {
           id: `post-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           storyId: story.id,
           cvIdx: cvIdx,
           title: `${story.title} (${plat.toUpperCase()})`,
-          text,
+          text: postText,
           platforms: [plat],
           scheduledDate: dateVal,
           scheduledTime: timeVal,
@@ -7227,8 +7405,24 @@ function getHolidayPlannerPosts(seasonYear, platform = 'all', typeFilter = 'all'
 function setPostType(postId, newType) {
   const post = appState.posts.find(p => p.id === postId);
   if (!post) return;
-  const nextType = post.postType === newType ? '' : newType;
+  const prevType = post.postType || '';
+  const nextType = prevType === newType ? '' : newType;
   post.postType = nextType;
+
+  const ctaPlats = (post.platforms || []).filter(pl => Boolean(CARTE_BLANCHE_CTA_CONFIG[pl]));
+  if (isAutoCtaEligiblePostType(nextType)) {
+    if (ctaPlats.length === 1 && post.scheduledDate && !hasAutoBroadcastCta(post.text)) {
+      post.text = applyAutoBroadcastCta(post.text, {
+        platform: ctaPlats[0],
+        dateStr: post.scheduledDate,
+        postType: nextType,
+        excludePostId: post.id
+      });
+    }
+  } else if (isAutoCtaEligiblePostType(prevType) && hasAutoBroadcastCta(post.text)) {
+    post.text = stripAutoBroadcastCta(post.text);
+  }
+
   post.updatedAt = new Date().toISOString();
   saveState([post.id]);
   renderHolidayPlanner();
@@ -7266,10 +7460,30 @@ function rescheduleHolidayPost(postId, targetDateStr, sourcePlatform = null, tar
     }
   }
 
+  const prevDate = post.scheduledDate;
   post.scheduledDate = targetDateStr;
   if (movingPlatform) {
     post.platforms = nextPlatforms;
   }
+
+  if (isAutoCtaEligiblePostType(post.postType) && hasAutoBroadcastCta(post.text)) {
+    const dayKindChanged = isSundayDateStr(prevDate) !== isSundayDateStr(targetDateStr);
+    if (dayKindChanged || movingPlatform) {
+      const ctaPlats = (post.platforms || []).filter(pl => Boolean(CARTE_BLANCHE_CTA_CONFIG[pl]));
+      if (ctaPlats.length === 1) {
+        post.text = applyAutoBroadcastCta(post.text, {
+          platform: ctaPlats[0],
+          dateStr: targetDateStr,
+          postType: post.postType,
+          excludePostId: post.id,
+          forceReplace: true
+        });
+      } else if (ctaPlats.length === 0) {
+        post.text = stripAutoBroadcastCta(post.text);
+      }
+    }
+  }
+
   post.updatedAt = new Date().toISOString();
   saveState([post.id]);
   renderHolidayPlanner();
@@ -7521,7 +7735,7 @@ function renderHolidayPostCardHtml(post, showPlatformBadges) {
     : '';
 
   return `
-    <div class="hp-post-card ${typeCls}" data-post-id="${post.id}" draggable="true">
+    <div class="hp-post-card ${typeCls}${isPublished ? ' is-published' : ''}" data-post-id="${post.id}" draggable="true"${isPublished ? ` title="${escapeHtml(post.title)} (Published)"` : ''}>
       <div class="hp-post-top">
         <span class="hp-post-time">
           <span class="hp-status-dot status-${statusLower}" title="${escapeHtml(post.status || 'Draft')}"></span>
@@ -7559,7 +7773,7 @@ function renderMatrixSlotHtml(post, platKey) {
   const typeCls = post.postType && POST_TYPES_CONFIG[post.postType] ? POST_TYPES_CONFIG[post.postType].cssClass : 'type-untyped';
 
   return `
-    <div class="hp-matrix-slot ${typeCls}" data-post-id="${post.id}" data-source-platform="${platKey}" draggable="true">
+    <div class="hp-matrix-slot ${typeCls}${isPublished ? ' is-published' : ''}" data-post-id="${post.id}" data-source-platform="${platKey}" draggable="true"${isPublished ? ` title="${escapeHtml(post.title)} (Published)"` : ''}>
       <div class="hp-slot-time-bar">
         <span class="hp-slot-time-left">
           <span class="hp-status-dot status-${statusLower}" title="${escapeHtml(post.status || 'Draft')}"></span>
