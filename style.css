@@ -5054,3 +5054,42 @@ textarea {
   white-space: nowrap;
   max-width: 90px;
 }
+
+/* Automatic Carte Blanche Broadcast Sign-Off Previews */
+.auto-cta-hint {
+  margin-top: 0.4rem;
+  padding: 0.36rem 0.55rem;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  border: 1px solid var(--border-glass);
+}
+.auto-cta-hint.is-active {
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(16, 185, 129, 0.35);
+  color: #a7f3d0;
+}
+[data-theme="light"] .auto-cta-hint.is-active {
+  background: #ecfdf5;
+  border-color: rgba(5, 150, 105, 0.32);
+  color: #065f46;
+}
+.auto-cta-hint.is-muted {
+  background: rgba(148, 163, 184, 0.08);
+  border-color: rgba(148, 163, 184, 0.22);
+  color: var(--text-muted);
+}
+.push-cta-preview {
+  margin-top: 0.25rem;
+  padding: 0.3rem 0.48rem;
+  border-radius: 5px;
+  font-size: 0.7rem;
+  line-height: 1.32;
+  background: rgba(16, 185, 129, 0.1);
+  border-left: 2px solid #10b981;
+  color: #a7f3d0;
+}
+[data-theme="light"] .push-cta-preview {
+  background: #ecfdf5;
+  color: #065f46;
+}

@@ -886,6 +886,7 @@ const elements = {
   formPostTypeSelector: document.getElementById('form-post-type-selector'),
   formPostAssetNote: document.getElementById('form-post-asset-note'),
   formPostText: document.getElementById('form-post-text'),
+  formAutoCtaHint: document.getElementById('form-auto-cta-hint'),
   formCharCount: document.getElementById('form-char-count'),
   limitsWarnings: document.getElementById('limits-warnings'),
   feedSimulatorBody: document.getElementById('feed-simulator-body'),
@@ -966,6 +967,7 @@ const elements = {
   pushCalendarStoryId: document.getElementById('push-calendar-story-id'),
   pushCalendarCvIdx: document.getElementById('push-calendar-cv-idx'),
   pushCalendarCopyPreview: document.getElementById('push-calendar-copy-preview'),
+  pushAutoCtaHint: document.getElementById('push-auto-cta-hint'),
   pushCalendarPlatformsContainer: document.getElementById('push-calendar-platforms-container'),
   pushPlatformsSelector: document.getElementById('push-platforms-selector'),
   pushPostType: document.getElementById('push-post-type'),
@@ -1649,7 +1651,87 @@ function renderPostTypeBadgeHtml(postType) {
   return `<span class="post-type-badge ${cfg.cssClass}">${cfg.label}</span>`;
 }
 
-function setFormPostType(val) {
+function updateFormAutoCtaHint() {
+  if (!elements.formAutoCtaHint) return;
+  const postType = elements.formPostType ? elements.formPostType.value : '';
+  const dateVal = elements.formPostDate ? elements.formPostDate.value : '';
+  const text = elements.formPostText ? elements.formPostText.value : '';
+  const excludeId = elements.formPostId ? (elements.formPostId.value || null) : null;
+  const checkedPlats = [];
+  document.querySelectorAll('input[name="form-platforms"]:checked').forEach(cb => checkedPlats.push(cb.value));
+  const ctaPlats = checkedPlats.filter(pl => Boolean(CARTE_BLANCHE_CTA_CONFIG[pl]));
+
+  if (isAutoCtaEligiblePostType(postType) && dateVal && ctaPlats.length > 0) {
+    elements.formAutoCtaHint.className = 'auto-cta-hint is-active';
+    if (hasAutoBroadcastCta(text)) {
+      elements.formAutoCtaHint.textContent = '✓ Carte Blanche broadcast sign-off included in copy.';
+    } else if (ctaPlats.length === 1) {
+      const cta = buildBroadcastCta(ctaPlats[0], dateVal, excludeId);
+      elements.formAutoCtaHint.textContent = `Auto sign-off on save: ${cta}`;
+    } else {
+      elements.formAutoCtaHint.textContent = `✓ On save, each selected platform will get its tailored Carte Blanche sign-off (${isSundayDateStr(dateVal) ? 'Sunday tonight' : 'Mon–Sat'}).`;
+    }
+    elements.formAutoCtaHint.style.display = 'block';
+  } else if (postType === 'Live') {
+    elements.formAutoCtaHint.className = 'auto-cta-hint is-muted';
+    elements.formAutoCtaHint.textContent = 'Live content — broadcast sign-off will not be added.';
+    elements.formAutoCtaHint.style.display = 'block';
+  } else if (!isAutoCtaEligiblePostType(postType)) {
+    elements.formAutoCtaHint.className = 'auto-cta-hint is-muted';
+    elements.formAutoCtaHint.textContent = 'Select Promo or Gallery to automatically append the Carte Blanche sign-off.';
+    elements.formAutoCtaHint.style.display = 'block';
+  } else {
+    elements.formAutoCtaHint.style.display = 'none';
+  }
+}
+
+function syncFormPostTextCta({ switchedType = false, switchedMeta = false } = {}) {
+  if (!elements.formPostText) return;
+  const postType = elements.formPostType ? elements.formPostType.value : '';
+  const dateVal = elements.formPostDate ? elements.formPostDate.value : '';
+  const excludeId = elements.formPostId ? (elements.formPostId.value || null) : null;
+  const text = elements.formPostText.value || '';
+  const checkedPlats = [];
+  document.querySelectorAll('input[name="form-platforms"]:checked').forEach(cb => checkedPlats.push(cb.value));
+  const ctaPlats = checkedPlats.filter(pl => Boolean(CARTE_BLANCHE_CTA_CONFIG[pl]));
+
+  if (switchedType) {
+    if (isAutoCtaEligiblePostType(postType)) {
+      if (text.trim() && ctaPlats.length === 1 && dateVal && !hasAutoBroadcastCta(text)) {
+        elements.formPostText.value = applyAutoBroadcastCta(text, {
+          platform: ctaPlats[0],
+          dateStr: dateVal,
+          postType,
+          excludePostId: excludeId
+        });
+        updateWarnings();
+      }
+    } else if (hasAutoBroadcastCta(text)) {
+      elements.formPostText.value = stripAutoBroadcastCta(text);
+      updateWarnings();
+    }
+  } else if (switchedMeta) {
+    if (isAutoCtaEligiblePostType(postType) && hasAutoBroadcastCta(text)) {
+      if (ctaPlats.length === 1 && dateVal) {
+        elements.formPostText.value = applyAutoBroadcastCta(text, {
+          platform: ctaPlats[0],
+          dateStr: dateVal,
+          postType,
+          excludePostId: excludeId,
+          forceReplace: true
+        });
+        updateWarnings();
+      } else if (ctaPlats.length === 0) {
+        elements.formPostText.value = stripAutoBroadcastCta(text);
+        updateWarnings();
+      }
+    }
+  }
+
+  updateFormAutoCtaHint();
+}
+
+function setFormPostType(val, { syncText = false } = {}) {
   const normalized = (val && POST_TYPES_CONFIG[val]) ? val : '';
   if (elements.formPostType) {
     elements.formPostType.value = normalized;
@@ -1659,14 +1741,21 @@ function setFormPostType(val) {
       btn.classList.toggle('active', (btn.dataset.type || '') === normalized);
     });
   }
+  if (syncText) {
+    syncFormPostTextCta({ switchedType: true });
+  } else {
+    updateFormAutoCtaHint();
+  }
 }
 
 // 7. Modal Handlers
 function openNewPostModal() {
   resetPostForm();
+  setFormPostType('Promo');
   elements.modalTitle.textContent = 'Create Copy Draft';
   elements.postModal.style.display = 'flex';
   updateWarnings();
+  updateFormAutoCtaHint();
 }
 
 function setFormAsapMode(isAsap) {
@@ -1694,7 +1783,6 @@ function openNewPostModalPrefilled({ date = null, time = '09:00', platform = nul
     elements.formPostTime.value = time;
   }
   if (status) elements.formPostStatus.value = status;
-  if (postType) setFormPostType(postType);
   if (elements.formPostAssetNote) elements.formPostAssetNote.value = assetNote || '';
 
   if (platform && platform !== 'all') {
@@ -1707,10 +1795,14 @@ function openNewPostModalPrefilled({ date = null, time = '09:00', platform = nul
     });
   }
 
+  const resolvedType = (postType && POST_TYPES_CONFIG[postType]) ? postType : 'Promo';
+  setFormPostType(resolvedType);
+
   elements.modalTitle.textContent = 'Schedule Dec / Jan Post';
   elements.postModal.style.display = 'flex';
   updateWarnings();
   updateFormOptimumTimes();
+  updateFormAutoCtaHint();
 }
 
 function openEditPostModal(id) {
@@ -1729,7 +1821,6 @@ function openEditPostModal(id) {
     elements.formPostTime.value = post.scheduledTime || '09:00';
   }
   elements.formPostStatus.value = post.status;
-  setFormPostType(post.postType || '');
   if (elements.formPostAssetNote) elements.formPostAssetNote.value = post.assetNote || '';
   elements.formPostText.value = post.text;
 
@@ -1738,12 +1829,15 @@ function openEditPostModal(id) {
     cb.checked = (post.platforms || []).includes(cb.value);
   });
 
+  setFormPostType(post.postType || '');
+
   elements.modalTitle.textContent = 'Edit Copy Draft';
   if (elements.btnModalDelete) elements.btnModalDelete.style.display = 'inline-block';
   elements.postModal.style.display = 'flex';
   
   updateWarnings();
   updateFormOptimumTimes();
+  updateFormAutoCtaHint();
 }
 
 function resetPostForm() {
@@ -1932,20 +2026,27 @@ function initEvents() {
   });
 
   // Live validation on post edit
-  elements.formPostText.addEventListener('input', updateWarnings);
+  elements.formPostText.addEventListener('input', () => {
+    updateWarnings();
+    updateFormAutoCtaHint();
+  });
   document.querySelectorAll('input[name="form-platforms"]').forEach(cb => {
     cb.addEventListener('change', () => {
       updateWarnings();
       updateFormOptimumTimes();
+      syncFormPostTextCta({ switchedMeta: true });
     });
   });
-  elements.formPostDate.addEventListener('change', updateFormOptimumTimes);
+  elements.formPostDate.addEventListener('change', () => {
+    updateFormOptimumTimes();
+    syncFormPostTextCta({ switchedMeta: true });
+  });
 
   // Post Type segmented selector & ASAP toggle inside Post Modal
   if (elements.formPostTypeSelector) {
     elements.formPostTypeSelector.querySelectorAll('.post-type-option').forEach(btn => {
       btn.addEventListener('click', () => {
-        setFormPostType(btn.dataset.type || '');
+        setFormPostType(btn.dataset.type || '', { syncText: true });
       });
     });
   }
@@ -6149,13 +6250,82 @@ function setPushPostType(val) {
       btn.classList.toggle('active', (btn.dataset.type || '') === normalized);
     });
   }
+  updatePushCalendarCtaPreview();
+}
+
+function updatePushCalendarCtaPreview() {
+  if (!elements.pushCalendarModal || !elements.pushCalendarCopyPreview) return;
+  const baseText = elements.pushCalendarModal.dataset.baseText || '';
+  const postType = elements.pushPostType ? elements.pushPostType.value : '';
+  const eligible = isAutoCtaEligiblePostType(postType);
+
+  const selectedPlatforms = [];
+  document.querySelectorAll('input[name="push-platforms"]:checked').forEach(cb => {
+    selectedPlatforms.push(cb.value);
+  });
+
+  const ctaEntries = [];
+  selectedPlatforms.forEach(plat => {
+    const dateInput = document.getElementById(`push-date-${plat}`);
+    const dateVal = dateInput ? dateInput.value : (elements.pushCalendarModal.dataset.targetDate || new Date().toISOString().split('T')[0]);
+    const ctaEl = document.getElementById(`push-cta-${plat}`);
+    const cta = (eligible && CARTE_BLANCHE_CTA_CONFIG[plat] && dateVal)
+      ? buildBroadcastCta(plat, dateVal)
+      : '';
+    if (cta) {
+      ctaEntries.push({ plat, dateVal, cta });
+    }
+    if (ctaEl) {
+      if (cta) {
+        ctaEl.textContent = `Auto sign-off: ${cta}`;
+        ctaEl.style.display = 'block';
+      } else {
+        ctaEl.textContent = '';
+        ctaEl.style.display = 'none';
+      }
+    }
+  });
+
+  if (eligible && ctaEntries.length === 1) {
+    const { plat, dateVal } = ctaEntries[0];
+    elements.pushCalendarCopyPreview.textContent = applyAutoBroadcastCta(baseText, {
+      platform: plat,
+      dateStr: dateVal,
+      postType
+    });
+    if (elements.pushAutoCtaHint) {
+      elements.pushAutoCtaHint.className = 'auto-cta-hint is-active';
+      elements.pushAutoCtaHint.textContent = `✓ Auto sign-off included (${PLATFORMS_CONFIG[plat]?.name || plat}${isSundayDateStr(dateVal) ? ' · Sunday' : ' · Mon–Sat'})`;
+      elements.pushAutoCtaHint.style.display = 'block';
+    }
+  } else {
+    elements.pushCalendarCopyPreview.textContent = baseText;
+    if (elements.pushAutoCtaHint) {
+      if (eligible && ctaEntries.length > 1) {
+        elements.pushAutoCtaHint.className = 'auto-cta-hint is-active';
+        elements.pushAutoCtaHint.textContent = `✓ Auto sign-off active — each platform below will get its tailored Carte Blanche sign-off appended.`;
+        elements.pushAutoCtaHint.style.display = 'block';
+      } else if (postType === 'Live') {
+        elements.pushAutoCtaHint.className = 'auto-cta-hint is-muted';
+        elements.pushAutoCtaHint.textContent = 'Live content — broadcast sign-off will not be added.';
+        elements.pushAutoCtaHint.style.display = 'block';
+      } else if (!eligible) {
+        elements.pushAutoCtaHint.className = 'auto-cta-hint is-muted';
+        elements.pushAutoCtaHint.textContent = 'Select Promo or Gallery above to automatically append the Carte Blanche sign-off.';
+        elements.pushAutoCtaHint.style.display = 'block';
+      } else {
+        elements.pushAutoCtaHint.style.display = 'none';
+      }
+    }
+  }
 }
 
 function openPushToCalendarModal(storyId, cvIdx, text, taggedPlatforms, targetDate = null) {
   elements.pushCalendarStoryId.value = storyId;
   elements.pushCalendarCvIdx.value = cvIdx;
+  elements.pushCalendarModal.dataset.baseText = text || '';
   elements.pushCalendarCopyPreview.textContent = text;
-  const activeTypeFilter = ['Gallery', 'Promo', 'Live'].includes(appState.calendarTypeFilter) ? appState.calendarTypeFilter : '';
+  const activeTypeFilter = ['Gallery', 'Promo', 'Live'].includes(appState.calendarTypeFilter) ? appState.calendarTypeFilter : 'Promo';
   setPushPostType(activeTypeFilter);
   if (elements.pushPostAssetNote) elements.pushPostAssetNote.value = '';
   
@@ -6267,6 +6437,7 @@ function renderPushCalendarInputs() {
         <div class="push-optimum-times" id="push-optimum-${plat}" style="display:flex; flex-wrap:wrap; gap:0.25rem; align-items:center; padding-left:0.1rem; margin-top:0.15rem;">
           <!-- Populated dynamically -->
         </div>
+        <div class="push-cta-preview" id="push-cta-${plat}" style="display:none;"></div>
       `;
       
       container.appendChild(platRow);
@@ -6274,12 +6445,15 @@ function renderPushCalendarInputs() {
       // Update optimum times for the default date
       updatePushOptimumTimes(plat, defaultDate);
       
-      // Watch date input changes to update optimum times
+      // Watch date input changes to update optimum times & broadcast sign-off preview
       platRow.querySelector(`input[type="date"]`).addEventListener('change', (e) => {
         updatePushOptimumTimes(plat, e.target.value);
+        updatePushCalendarCtaPreview();
       });
     });
   }
+
+  updatePushCalendarCtaPreview();
 }
 
 function closePushToCalendarModal() {
@@ -7407,24 +7581,56 @@ function setPostType(postId, newType) {
   if (!post) return;
   const prevType = post.postType || '';
   const nextType = prevType === newType ? '' : newType;
+  const nowIso = new Date().toISOString();
   post.postType = nextType;
 
-  const ctaPlats = (post.platforms || []).filter(pl => Boolean(CARTE_BLANCHE_CTA_CONFIG[pl]));
+  const affectedIds = [post.id];
+  const postPlatforms = Array.isArray(post.platforms) ? [...post.platforms] : [];
+  const ctaPlats = postPlatforms.filter(pl => Boolean(CARTE_BLANCHE_CTA_CONFIG[pl]));
+
   if (isAutoCtaEligiblePostType(nextType)) {
-    if (ctaPlats.length === 1 && post.scheduledDate && !hasAutoBroadcastCta(post.text)) {
-      post.text = applyAutoBroadcastCta(post.text, {
-        platform: ctaPlats[0],
-        dateStr: post.scheduledDate,
-        postType: nextType,
-        excludePostId: post.id
-      });
+    if (post.scheduledDate && !hasAutoBroadcastCta(post.text)) {
+      if (ctaPlats.length === 1) {
+        post.text = applyAutoBroadcastCta(post.text, {
+          platform: ctaPlats[0],
+          dateStr: post.scheduledDate,
+          postType: nextType,
+          excludePostId: post.id
+        });
+      } else if (ctaPlats.length > 1) {
+        // Split multi-platform post so each platform receives its tailored Carte Blanche sign-off
+        const baseText = post.text;
+        const [firstPlat, ...restPlats] = postPlatforms;
+        post.platforms = [firstPlat];
+        post.text = applyAutoBroadcastCta(baseText, {
+          platform: firstPlat,
+          dateStr: post.scheduledDate,
+          postType: nextType,
+          excludePostId: post.id
+        });
+        restPlats.forEach(plat => {
+          const sibling = {
+            ...post,
+            id: `post-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            platforms: [plat],
+            text: applyAutoBroadcastCta(baseText, {
+              platform: plat,
+              dateStr: post.scheduledDate,
+              postType: nextType
+            }),
+            updatedAt: nowIso
+          };
+          appState.posts.push(sibling);
+          affectedIds.push(sibling.id);
+        });
+      }
     }
   } else if (isAutoCtaEligiblePostType(prevType) && hasAutoBroadcastCta(post.text)) {
     post.text = stripAutoBroadcastCta(post.text);
   }
 
-  post.updatedAt = new Date().toISOString();
-  saveState([post.id]);
+  post.updatedAt = nowIso;
+  saveState(affectedIds);
   renderHolidayPlanner();
   renderCalendar();
   renderDrafts();
@@ -7790,7 +7996,7 @@ function renderMatrixSlotHtml(post, platKey) {
         </span>
       </div>
       <div class="hp-slot-title-row" title="${escapeHtml(post.title)}">${escapeHtml(post.title)}</div>
-      ${detailText ? `<div class="hp-slot-detail-row" title="${escapeHtml(post.assetNote || post.text)}">${escapeHtml(detailText)}</div>` : ''}
+      ${detailText ? `<div class="hp-slot-detail-row" title="${escapeHtml(post.text || post.assetNote)}">${escapeHtml(detailText)}</div>` : ''}
       <div class="hp-slot-type-row" title="Mark post type">
         <button type="button" class="hp-inline-type-btn type-gallery ${post.postType === 'Gallery' ? 'active' : ''}" data-post-id="${post.id}" data-set-type="Gallery">Gallery</button>
         <button type="button" class="hp-inline-type-btn type-promo ${post.postType === 'Promo' ? 'active' : ''}" data-post-id="${post.id}" data-set-type="Promo">Promo</button>
